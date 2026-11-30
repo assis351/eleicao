@@ -279,8 +279,10 @@ let eleitores = [];
 const filtroEleitores = { busca: "", situacao: "todos", mostrarDoc: false };
 
 let modoCodigoLigado = false, nomeIgreja = "";
+let controlePapel = null;
 async function abaEleitores(msg = "") {
-  const [v, c] = await Promise.all([chamar("voters"), chamar("settings")]);
+  const [v, c, papel] = await Promise.all([chamar("voters"), chamar("settings"), chamar("papel_info")]);
+  controlePapel = papel.ok && papel.dados.papel ? papel.dados : null;
   if (sessaoExpirou(v.status)) return;
   if (v.ok) eleitores = v.dados.list;
   if (c.ok) { modoCodigoLigado = !!c.dados.usar_codigo; nomeIgreja = c.dados.church_name || ""; }
@@ -295,7 +297,7 @@ function mascarar(doc) {
 }
 
 function desenharEleitores(msg = "") {
-  const votaram = eleitores.filter((v) => v.has_voted).length;
+  const votaram = eleitores.filter((v) => v.has_voted).length + (controlePapel?.papel.quantidade || 0);
   const pct = eleitores.length ? (votaram / eleitores.length) * 100 : 0;
 
   $("#aba-eleitores").innerHTML = `
@@ -305,6 +307,8 @@ function desenharEleitores(msg = "") {
       <div class="card numero"><div class="r">Faltam votar</div><div class="v">${eleitores.length - votaram}</div></div>
       <div class="card numero destaque"><div class="r">Participação</div><div class="v">${porcentagem(pct)}</div></div>
     </div>
+
+    ${formularioPapel()}
 
     <section class="card pad mt-g">
       <div class="titulo-card" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
@@ -392,6 +396,15 @@ function desenharEleitores(msg = "") {
     }).join("\n");
   });
 
+  $("#papel-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const contagem = Object.fromEntries(controlePapel.categorias.map((cat) => [
+      cat.key, $$("[data-contagem]", e.currentTarget)
+        .filter((campo) => campo.dataset.contagem === cat.key).map((campo) => campo.valueAsNumber),
+    ]));
+    if (!confirm("Salvar os totais das cédulas em papel desta etapa?")) return;
+    salvarPapel({ quantidade: $("#papel-quantidade").valueAsNumber, contagem }, e.submitter);
+  });
   $("#c-gerar").addEventListener("click", async (e) => {
     const qtd = Number($("#c-qtd").value);
     if (!(qtd >= 1 && qtd <= 1000)) return alert("Informe de 1 a 1000 códigos.");
@@ -439,15 +452,22 @@ function desenharTabelaEleitores() {
     : lista.map((v) => `<tr>
         <td><strong>${esc(v.name)}</strong></td>
         <td class="mono">${esc(filtroEleitores.mostrarDoc ? v.doc : mascarar(v.doc))}</td>
-        <td>${v.has_voted ? `<span class="etiqueta sim">Votou · ${dataHora(v.voted_at)}</span>` : `<span class="etiqueta neutra">Não votou</span>`}</td>
-        <td style="text-align:right"><button class="link-btn vermelho pequeno" data-rem="${v.id}">remover</button></td>
+        <td>${controlePapel?.papel.reservas.includes(v.id) ? '<span class="etiqueta neutra">Reservado para papel</span>' : v.has_voted ? `<span class="etiqueta sim">Votou · ${dataHora(v.voted_at)}</span>` : `<span class="etiqueta neutra">Não votou</span>`}</td>
+        <td style="text-align:right">${controlePapel?.identificado && !v.has_voted ? `<button class="link-btn verde pequeno" data-papel="${v.id}">${controlePapel.papel.reservas.includes(v.id) ? "Retirar reserva" : "Reservar para papel"}</button> ` : ""}
+          <button class="link-btn vermelho pequeno" data-rem="${v.id}">remover</button></td>
       </tr>`).join("");
+  $$("[data-papel]").forEach((btn) => btn.addEventListener("click", () => {
+    const id = Number(btn.dataset.papel);
+    const reservas = new Set(controlePapel.papel.reservas);
+    if (reservas.has(id)) reservas.delete(id); else reservas.add(id);
+    salvarPapel({ reservas: [...reservas] }, btn);
+  }));
   $$("[data-rem]").forEach((btn) => btn.addEventListener("click", async () => {
     const v = eleitores.find((x) => x.id === Number(btn.dataset.rem));
     if (!confirm(`Remover ${v.name} da lista de eleitores?`)) return;
-    const { status } = await chamar("voter_delete", { id: v.id });
+    const { ok, status, dados } = await chamar("voter_delete", { id: v.id });
     if (sessaoExpirou(status)) return;
-    abaEleitores("Eleitor removido.");
+    abaEleitores(ok ? "Eleitor removido." : dados.error);
   }));
 }
 
@@ -923,4 +943,56 @@ function imprimirCartoes() {
     <div class="grade">${cartoes}</div>
     <script>setTimeout(function () { print(); }, 600);<\/script></body></html>`);
   janela.document.close();
+}
+
+function formularioPapel() {
+  if (!controlePapel) return "";
+  const { papel, categorias, aberta, identificado, fase } = controlePapel;
+  const campo = (cat, label, valor) => `<label class="grupo">${esc(label)}
+    <input class="campo" type="number" min="0" max="${papel.reservas.length}" value="${valor || 0}" required data-contagem="${esc(cat.key)}">
+  </label>`;
+  const campos = categorias.map((cat) => {
+    let opcoes;
+    if (cat.tipo === "simnao") {
+      opcoes = cat.nomes.flatMap((c) => ["SIM", "NÃO", "BRANCO"].map((label, i) => campo(cat, c.name + " · " + label, papel.totais[c.id]?.[i])));
+    } else {
+      const nomes = cat.nomes.map((c) => papel.totais[c.id]?.[0] || 0);
+      const branco = cat.tipo === "disputa" ? papel.totais[cat.nomes[0].id]?.[2] || 0 : papel.brancos[cat.key] || 0;
+      opcoes = cat.nomes.map((c, i) => campo(cat, c.name, nomes[i]));
+      if (cat.tipo === "disputa") opcoes.push(campo(cat, "NÃO para todos", papel.quantidade - branco - nomes.reduce((a, b) => a + b, 0)));
+      opcoes.push(campo(cat, "BRANCO", branco));
+    }
+    return `<fieldset class="card pad mt-g"><legend>${esc(cat.label)}</legend>${opcoes.join("")}</fieldset>`;
+  }).join("");
+  const aviso = !identificado ? "Ative a identificação ou os códigos de votação para reservar eleitores."
+    : aberta ? "Encerre a etapa antes de lançar a contagem da urna."
+    : !categorias.length ? "Cadastre os candidatos desta etapa."
+    : !papel.reservas.length ? "Reserve os eleitores na lista abaixo antes de lançar."
+    : "";
+  return `<section class="card pad mt-g">
+    <h2 class="titulo-card">Votos em papel · Etapa ${fase}</h2>
+    <p>${papel.reservas.length} reservados · ${papel.quantidade} cédulas apuradas</p>
+    <p class="pequeno texto-suave">Reserve eleitores na lista. O lançamento registra os totais da urna e não vincula votos a nomes.</p>
+    ${aviso ? `<p>${aviso}</p>` : `<form id="papel-form">
+      <label class="grupo">Cédulas na urna <input id="papel-quantidade" class="campo" type="number" min="0" max="${papel.reservas.length}" value="${papel.quantidade}" required></label>
+      ${campos}
+      <p class="pequeno texto-suave">Informe os totais de toda a urna. Salvar substitui a contagem em papel anterior.</p>
+      <button class="btn btn-verde" type="submit">Salvar apuração em papel</button>
+    </form>`}
+  </section>`;
+}
+
+async function salvarPapel(dadosPapel, botao) {
+  botao.disabled = true;
+  const { eleicao, fase, papel, categorias } = controlePapel;
+  const { ok, status, dados } = await chamar("papel_salvar", {
+    ...dadosPapel, eleicao, fase, categorias, anterior: papel,
+  });
+  if (sessaoExpirou(status)) return;
+  if (!ok) {
+    botao.disabled = false;
+    alert(dados.error || "Não foi possível salvar.");
+    return;
+  }
+  await abaEleitores("Votação em papel atualizada.");
 }
