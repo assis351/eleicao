@@ -108,7 +108,7 @@ function desenhar() {
   // entre etapas (etapa ainda não aberta e sem votos) o telão mostra as mensagens sozinho
   const entreEtapas = modo === "contador" && !d.faseAberta && votos === 0;
   $('[data-modo="tutorial"]').disabled = d.faseAberta;
-  const tutorial = !d.faseAberta && (modo === "tutorial" || modo === "mensagem" || votos === 0);
+  const tutorial = !d.faseAberta && (modo === "tutorial" || modo === "mensagem" || entreEtapas);
   if (tutorial || modo === "mensagem" || entreEtapas) {
     const assin = ["mensagem", tutorial, mostrarQR, d.fase, d.faseAberta, votos > 0, d.settings?.telao_mensagens || ""].join("|");
     if (assin === desenhado) return;
@@ -179,6 +179,17 @@ function contarAte(el, de, para, ms, formato = (n) => String(Math.round(n))) {
 
 function pct(n) { return `${Number(n || 0).toFixed(1).replace(".", ",")}%`; }
 
+function apresentarResultado(titulo, detalhe, conteudo, nota = "") {
+  palco.innerHTML = `<section class="t-apuracao" aria-labelledby="t-apuracao-titulo">
+    <header class="t-apuracao-topo">
+      <h2 id="t-apuracao-titulo">${esc(titulo)}</h2>
+      ${detalhe ? `<span class="t-apuracao-total">${esc(detalhe)}</span>` : ""}
+    </header>
+    <div class="t-apuracao-corpo" tabindex="0" role="region" aria-label="Detalhes da apuração">${conteudo}</div>
+    ${nota ? `<p class="t-apuracao-nota">${esc(nota)}</p>` : ""}
+  </section>`;
+}
+
 function desenharResultado(d) {
   const cats = d.categories.filter((c) => c.fase === d.fase);
   const votos = votosDaEtapa(d);
@@ -186,56 +197,38 @@ function desenharResultado(d) {
     palco.innerHTML = `<div class="t-centro"><h2>Ainda não há votos</h2><p>Nesta etapa nenhum voto foi registrado até agora.</p></div>`;
     return;
   }
-  let atraso = 0;
-  const prox = (passo = 0.12) => (atraso += passo).toFixed(2);
-
-  const modo = (cats[0] && cats[0].modo) || "membro";
-  if (modo === "cargo") {
-    // diretoria: um quadro por cargo, na ordem da cédula
-    palco.innerHTML = `<section class="t-res">
-      <div class="t-col" style="max-width:1000px;width:100%;justify-self:center">
-        <h3>${esc(d.faseLabel)} <small>${votos} votos</small></h3>
-        ${cats.map((cat) => cat.candidates.map((c) => linhaCandidato({ ...c, name: `${cat.singular}: ${c.name}` }, prox(), "sim")).join("")).join("")}
-      </div></section>
-      <p class="t-nota">Eleito para o cargo o indicado com mais de ${d.minPercent}% de SIM
-        ${d.brancosContam ? "(contando os votos em branco)" : "sobre os votos válidos (o voto em branco não entra nessa conta)"}</p>`;
-  } else if (modo === "membro") {
-    palco.innerHTML = `<section class="t-res" style="grid-template-columns:repeat(${cats.length}, 1fr)">
-      ${cats.map((cat) => {
-        const eleitos = cat.candidates.filter((c) => c.status === "eleito").length;
-        return `<div class="t-col">
-          <h3>${esc(cat.label)} <small>${eleitos} eleito${eleitos === 1 ? "" : "s"}</small></h3>
-          ${cat.candidates.map((c) => linhaCandidato(c, prox(), "sim")).join("")}
-        </div>`;
-      }).join("")}
-      </section>
-      <p class="t-nota">${votos} votos nesta etapa · Eleito quem obtiver mais de ${d.minPercent}% de SIM
-        ${d.brancosContam ? "(contando os votos em branco)" : "sobre os votos válidos (o voto em branco não entra nessa conta)"}</p>`;
-  } else {
-    const cat = cats[0];
-    if (!cat || !cat.candidates.length) {
-      palco.innerHTML = `<div class="t-centro"><h2>Sem candidatos nesta etapa</h2></div>`;
-      return;
-    }
-    const ganhos = cat.candidates.filter((c) => c.status === "eleito");
-    const empate = cat.candidates.some((c) => c.status === "empate");
-    const escolha = cat.tipo === "escolha";
-    palco.innerHTML = `<section class="t-res">
-      <div class="t-vencedores ${ganhos.length + (empate ? 1 : 0) >= 3 ? "compacto" : ""}">
-        ${ganhos.map((c, i) => `<div class="t-cargo" style="animation-delay:${(0.3 + i * 0.6).toFixed(1)}s">
-          <div class="c">${esc(c.cargo || cat.singular)}</div>
-          <div class="n">${esc(c.name)}</div>
-          <div class="v">${c.yes} voto${c.yes === 1 ? "" : "s"}${escolha ? "" : " SIM"} · ${pct(c.percent)}</div></div>`).join("")}
-        ${empate ? `<div class="t-cargo" style="animation-delay:.3s"><div class="c">${esc(cat.label)}</div>
-          <div class="n">Empate</div><div class="v">A votação desta etapa será refeita.</div></div>` : ""}
-      </div>
-      <div class="t-col" style="max-width:900px;width:100%;justify-self:center">
-        <h3>${esc(cat.label)} <small>${votos} votos${cat.blanks ? ` · ${cat.blanks} em branco` : ""}</small></h3>
-        ${((atraso = 0.9), cat.candidates.map((c) => linhaCandidato(c, prox(0.1), escolha ? "escolha" : "sim")).join(""))}
-      </div></section>`;
+  const modalidade = cats[0]?.modo || "membro";
+  const total = `${votos} voto${votos === 1 ? "" : "s"} nesta etapa`;
+  const regra = modalidade === "cargo" || modalidade === "membro"
+    ? `Eleito quem obtiver mais de ${d.minPercent}% de SIM ${d.brancosContam ? "contando os votos em branco." : "sobre os votos válidos. Votos em branco ficam fora da conta."}`
+    : "";
+  if (!cats.some((cat) => cat.candidates.length)) {
+    return apresentarResultado("Resultado da etapa", total, '<p class="t-resultado-vazio">Sem candidatos nesta etapa.</p>', regra);
   }
-  // barras crescem depois de entrar na tela
-  setTimeout(() => $$(".t-barra b", palco).forEach((b) => (b.style.width = b.dataset.l + "%")), 250);
+
+  const quadros = cats.map((cat) => {
+    const eleitos = cat.candidates.filter((c) => c.status === "eleito").length;
+    const detalhes = [`${eleitos} eleito${eleitos === 1 ? "" : "s"}`];
+    if (cat.blanks) detalhes.push(`${cat.blanks} em branco`);
+    return `<article class="t-col">
+      <h3>${esc(cat.label || cat.singular)} <small>${detalhes.join(" · ")}</small></h3>
+      ${cat.candidates.map((c, i) => linhaCandidato(c, Math.min(i * .045, .25), cat.tipo === "escolha" ? "escolha" : "sim")).join("")
+        || '<p class="t-resultado-vazio">Sem candidatos.</p>'}
+    </article>`;
+  });
+  const especiais = modalidade !== "cargo" && modalidade !== "membro" ? cats[0] : null;
+  const destaques = especiais ? especiais.candidates.filter((c) => c.status === "eleito").map((c) => `<article class="t-cargo">
+    <div class="c">${esc(c.cargo || especiais.singular)}</div>
+    <div class="n">${esc(c.name)}</div>
+    <div class="v">${c.yes} voto${c.yes === 1 ? "" : "s"}${especiais.tipo === "escolha" ? "" : " SIM"} · ${pct(c.percent)}</div>
+  </article>`) : [];
+  if (especiais?.candidates.some((c) => c.status === "empate")) {
+    destaques.push(`<article class="t-cargo"><div class="c">${esc(especiais.label)}</div>
+      <div class="n">Empate</div><div class="v">A votação desta etapa será refeita.</div></article>`);
+  }
+  apresentarResultado("Resultado da etapa", total,
+    `${destaques.length ? `<div class="t-vencedores">${destaques.join("")}</div>` : ""}
+    <div class="t-res${quadros.length === 1 ? " unica" : ""}">${quadros.join("")}</div>`, regra);
 }
 
 function linhaCandidato(c, atraso, tipo) {
@@ -248,7 +241,7 @@ function linhaCandidato(c, atraso, tipo) {
     : `<span>SIM ${c.yes}</span><span>NÃO ${c.no}</span>${c.blank ? `<span>BRANCO ${c.blank}</span>` : ""}`;
   return `<div class="t-linha ${eleito ? "eleito" : ""}" style="animation-delay:${atraso}s">
     <div class="nome">${esc(c.name)}${selo}</div><div class="pct">${pct(c.percent)}</div>
-    <div class="t-barra"><b data-l="${Math.max(0, Math.min(100, c.percent || 0)).toFixed(1)}"></b></div>
+    <div class="t-barra"><b style="--percentual:${Math.max(0, Math.min(100, Number(c.percent) || 0)).toFixed(1)}%"></b></div>
     <div class="det">${det}</div></div>`;
 }
 
@@ -274,10 +267,10 @@ function desenharResumo(d) {
   const catalogo = d.catalogo || { categorias: [] };
   for (let f = d.fase + 1; f <= (d.fases || []).length; f++)
     catalogo.categorias.filter((c) => c.fase === f).forEach((c) => blocos.push([c.modo === "cargo" ? c.singular : c.label, '<span style="opacity:.55">A definir</span>']));
-  palco.innerHTML = `<section class="t-resumo">
+  apresentarResultado("Todos os eleitos", "", `<div class="t-resumo">
     ${blocos.map(([cargo, nome], i) => `<div class="bloco" style="animation-delay:${(i * 0.12).toFixed(2)}s">
       <div class="c">${esc(cargo)}</div><div class="n">${nome}</div></div>`).join("")}
-  </section>`;
+  </div>`);
 }
 
 // ---------- mensagens entre etapas ----------

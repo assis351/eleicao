@@ -56,48 +56,10 @@
     .t-qr strong { display: block; font-size: max(16px, 3.4vh); font-weight: 800; margin-top: 1vh; }
     .t-qr span { font-size: max(12px, 2.1vh); color: var(--cinza); word-break: break-all; }
 
-    /* ---- resultado ---- */
-    .t-res { flex: 1; display: grid; gap: 2.4vw; align-content: start; overflow: hidden; }
-    .t-col { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 2.4vh; padding: 2.4vh 1.6vw; }
-    .t-col h3 { font-size: max(16px, 3.2vh); font-weight: 800; color: var(--laranja-300); margin-bottom: 1.6vh; display: flex; justify-content: space-between; align-items: baseline; gap: 1vw; }
-    .t-col h3 small { font-size: max(11px, 1.7vh); color: rgba(255,255,255,.6); font-weight: 600; }
-    .t-linha { display: grid; grid-template-columns: 1fr auto; gap: .6vh 1vw; align-items: center; padding: 1.1vh 0;
-      border-top: 1px solid rgba(255,255,255,.08); opacity: 0; animation: entra .5s ease-out forwards; }
-    .t-linha:first-of-type { border-top: 0; }
-    .t-linha .nome { font-size: max(14px, 2.6vh); font-weight: 700; line-height: 1.15; display: flex; flex-wrap: wrap; align-items: center; gap: .5vh .8vw; }
-    .t-linha .pct { font-size: max(14px, 2.8vh); font-weight: 900; font-variant-numeric: tabular-nums; }
-    .t-barra { grid-column: 1 / -1; height: 1.2vh; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }
-    .t-barra b { display: block; height: 100%; width: 0; border-radius: 99px; background: rgba(255,255,255,.4);
-      transition: width 1.4s cubic-bezier(.2,.8,.2,1); }
-    .t-linha.eleito .t-barra b { background: linear-gradient(90deg, var(--verde-600), #a3e635); }
-    .t-linha .det { grid-column: 1 / -1; font-size: max(11px, 1.7vh); color: rgba(255,255,255,.6); display: flex; gap: 1.2vw; flex-wrap: wrap; }
-    .t-selo { display: inline-block; font-size: max(10px, 1.6vh); font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
-      border-radius: 99px; padding: .3vh 1vw; }
-    .t-selo.sim { background: var(--verde-600); color: #fff; }
-    .t-selo.nao { background: rgba(255,255,255,.12); color: rgba(255,255,255,.7); }
-    .t-selo.empate { background: var(--laranja-500); color: #fff; }
-
-    .t-vencedores { display: flex; flex-wrap: wrap; gap: 2vw; justify-content: center; }
-    .t-cargo { background: #fff; color: var(--verde-900); border-radius: 3vh; padding: 3.6vh 3vw; text-align: center; min-width: 30vw;
-      border-top: 1.2vh solid var(--laranja-500); opacity: 0; animation: cargo .8s cubic-bezier(.2,1.4,.4,1) forwards; }
-    @keyframes cargo { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
-    .t-cargo .c { font-size: max(14px, 2.6vh); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--laranja-600); }
-    .t-cargo .n { font-size: max(24px, 6vh); font-weight: 900; line-height: 1.05; margin-top: 1vh; }
-    .t-cargo .v { font-size: max(13px, 2.2vh); color: var(--cinza); margin-top: 1vh; }
-    .t-vencedores.compacto { flex-wrap: nowrap; }
-    .t-vencedores.compacto .t-cargo { min-width: 0; flex: 1; padding: 2.6vh 1.4vw; }
-    .t-vencedores.compacto .t-cargo .n { font-size: max(18px, 4.2vh); }
-    .t-nota { position: absolute; left: 4vw; right: 4vw; bottom: 1.6vh; font-size: max(11px, 1.7vh); color: rgba(255,255,255,.5); text-align: center; }
+    @keyframes cargo { from { opacity: 0; transform: translateY(1vh); } to { opacity: 1; transform: none; } }
     .t-centro { margin: auto; text-align: center; max-width: 70vw; }
     .t-centro h2 { font-size: max(28px, 7vh); font-weight: 900; }
     .t-centro p { font-size: max(16px, 3vh); color: rgba(255,255,255,.75); }
-
-    /* resumo final */
-    .t-resumo { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(26vw, 1fr)); gap: 1.6vw; align-content: start; }
-    .t-resumo .bloco { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 2.2vh; padding: 2vh 1.6vw;
-      opacity: 0; animation: entra .5s ease-out forwards; }
-    .t-resumo .bloco .c { font-size: max(12px, 2vh); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--laranja-300); }
-    .t-resumo .bloco .n { font-size: max(15px, 2.9vh); font-weight: 800; line-height: 1.25; margin-top: .6vh; }
 
     /* mensagens entre etapas (versículos e avisos) */
     .t-msg { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4vh; }
@@ -172,6 +134,7 @@
     .t-controles kbd { font: inherit; font-size: 11px; opacity: .6; margin-left: 4px; }
     @media (max-aspect-ratio: 1/1) { .t-contador { grid-template-columns: 1fr; text-align: center; } .t-qr { width: min(60vw, 40vh); } }
   </style>
+  <link rel="stylesheet" href="css/telao-resultados.css?v=1">
 </head>
 <body class="telao">
   <header>
@@ -204,6 +167,6 @@
   <script src="js/config.js"></script>
   <script src="js/comum.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="js/telao.js?v=12"></script>
+  <script src="js/telao.js?v=13"></script>
 </body>
 </html>
