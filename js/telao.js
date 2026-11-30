@@ -108,7 +108,7 @@ function desenhar() {
   // entre etapas (etapa ainda não aberta e sem votos) o telão mostra as mensagens sozinho
   const entreEtapas = modo === "contador" && !d.faseAberta && votos === 0;
   $('[data-modo="tutorial"]').disabled = d.faseAberta;
-  const tutorial = !d.faseAberta && (modo === "tutorial" || (d.fase === 1 && votos === 0));
+  const tutorial = !d.faseAberta && (modo === "tutorial" || modo === "mensagem" || votos === 0);
   if (tutorial || modo === "mensagem" || entreEtapas) {
     const assin = ["mensagem", tutorial, d.requireId, d.settings?.usar_codigo, mostrarQR, d.fase, d.faseAberta, votos > 0, d.settings?.telao_mensagens || ""].join("|");
     if (assin === desenhado) return;
