@@ -793,11 +793,11 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
     <section class="card pad" style="margin-bottom:20px">
       <div class="titulo-card">Telão, QR Code e Ata</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <a class="btn btn-verde" href="telao.html" target="_blank" rel="noopener">Abrir telão</a>
+        <a class="btn btn-verde" id="b-telao" href="telao.html?projecao=1" target="_blank" rel="noopener">Abrir telão</a>
         <button class="btn btn-contorno" id="b-qrcode">QR Code do site</button>
         <button class="btn btn-contorno" id="b-ata">Gerar ata da assembleia</button>
       </div>
-      <p class="pequeno texto-suave" style="margin-bottom:0"><strong>Telão:</strong> abra neste computador e projete. Mostra os votos
+      <p class="pequeno texto-suave" style="margin-bottom:0"><strong>Telão:</strong> abra a janela, mova para o projetor em modo Estender e pressione F para ativar a tela cheia. Use o painel no monitor principal. O telão mostra os votos
         chegando e o QR Code, e muda sozinho: ao encerrar a etapa mostra o resultado (com suspense) e, ao abrir a próxima, volta ao QR Code.
         <strong>Ata:</strong> gera o rascunho com os votos de todas as etapas, em Word ou PDF.</p>
     </section>
@@ -820,6 +820,7 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
     const fase = FASES.find((f) => f.n === Number(b.dataset.imprimirCedula));
     imprimirCedula(fase, nomesDaFase(fase.n), s);
   }));
+  $("#b-telao").addEventListener("click", abrirTelao);
   $("#b-qrcode").addEventListener("click", abrirQRCode);
   $("#b-ata").addEventListener("click", abrirFormularioAta);
   $("#q-salvar").addEventListener("click", async (e) => {
@@ -847,6 +848,24 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
 }
 
 // QR Code grande para mostrar na tela, imprimir ou mandar no grupo
+let janelaTelao;
+
+function abrirTelao(evento) {
+  if (evento.button || evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey) return;
+  if (janelaTelao && !janelaTelao.closed) {
+    evento.preventDefault();
+    janelaTelao.focus();
+    return;
+  }
+
+  const { availWidth, availHeight } = window.screen;
+  janelaTelao = window.open(evento.currentTarget.href, "eleicao-telao",
+    `popup,width=${availWidth},height=${availHeight}`);
+  if (!janelaTelao) return; // mantém a abertura pelo link se o navegador bloquear a janela
+  evento.preventDefault();
+  janelaTelao.focus();
+}
+
 function abrirQRCode() {
   const url = enderecoDoSite();
   const fundo = document.createElement("div");

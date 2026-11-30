@@ -131,6 +131,7 @@
     .t-controles button:hover { background: rgba(255,255,255,.22); }
     .t-controles button.principal { background: var(--laranja-600); }
     .t-controles button.ativo { background: var(--verde-600); }
+    #t-cheia-aviso { flex-basis: 100%; text-align: center; font-size: 14px; }
     .t-controles kbd { font: inherit; font-size: 11px; opacity: .6; margin-left: 4px; }
     @media (max-aspect-ratio: 1/1) { .t-contador { grid-template-columns: 1fr; text-align: center; } .t-qr { width: min(60vw, 40vh); } }
   </style>
@@ -161,12 +162,13 @@
     <button data-modo="tutorial">Como votar</button>
     <button id="b-susp" title="Tecla S: revelar os eleitos um por um">Suspense<kbd>S</kbd></button>
     <button id="b-qr" title="Tecla Q">QR Code<kbd>Q</kbd></button>
-    <button id="b-cheia" title="Tecla F">Tela cheia<kbd>F</kbd></button>
+    <button id="b-cheia" title="Tecla F" aria-pressed="false"><span id="b-cheia-texto">Tela cheia</span><kbd>F</kbd></button>
+    <span id="t-cheia-aviso" role="status" hidden></span>
   </nav>
 
   <script src="js/config.js"></script>
   <script src="js/comum.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="js/telao.js?v=13"></script>
+  <script src="js/telao.js?v=14"></script>
 </body>
 </html>

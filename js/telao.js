@@ -489,7 +489,7 @@ function confete(qtd) {
 
 // ---------- controles ----------
 let timerControles = null;
-function mostrarControles() {
+function mostrarControles(duracao = 3500) {
   $("#controles").classList.remove("escondido");
   document.body.classList.remove("sem-cursor");
   clearTimeout(timerControles);
@@ -497,9 +497,9 @@ function mostrarControles() {
     if ($("#controles").matches(":hover")) return mostrarControles();
     $("#controles").classList.add("escondido");
     document.body.classList.add("sem-cursor");
-  }, 3500);
+  }, duracao);
 }
-["mousemove", "touchstart", "click"].forEach((ev) => document.addEventListener(ev, mostrarControles, { passive: true }));
+["mousemove", "touchstart", "click"].forEach((ev) => document.addEventListener(ev, () => mostrarControles(), { passive: true }));
 
 $$("[data-modo]").forEach((b) => b.addEventListener("click", () => mudarModo(b.dataset.modo)));
 $("#b-qr").addEventListener("click", alternarQR);
@@ -519,10 +519,31 @@ function alternarSuspense() {
   if (!suspense && revelacao) terminarRevelacao();
   desenhar();
 }
-function telaCheia() {
-  if (document.fullscreenElement) document.exitFullscreen?.();
-  else document.documentElement.requestFullscreen?.().catch(() => {});
+async function telaCheia() {
+  const aviso = $("#t-cheia-aviso");
+  aviso.hidden = true;
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    aviso.textContent = "Use F11 no navegador para alternar a tela cheia.";
+    aviso.hidden = false;
+    mostrarControles(8000);
+  }
 }
+
+document.addEventListener("fullscreenchange", () => {
+  const cheia = Boolean(document.fullscreenElement);
+  $("#b-cheia").setAttribute("aria-pressed", String(cheia));
+  $("#b-cheia-texto").textContent = cheia ? "Sair da tela cheia" : "Tela cheia";
+  if (cheia) {
+    clearTimeout(timerControles);
+    $("#controles").classList.add("escondido");
+    document.body.classList.add("sem-cursor");
+  } else {
+    mostrarControles(8000);
+  }
+});
 
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -535,14 +556,18 @@ document.addEventListener("keydown", (e) => {
   else if (k === "r") mudarModo("resultado");
   else if (k === "t") mudarModo("resumo");
   else if (k === "q") alternarQR();
-  else if (k === "f") telaCheia();
+  else if (k === "f") { e.preventDefault(); return telaCheia(); }
   else return;
   mostrarControles();
 });
 
 // ---------- início ----------
 lerModo();
-mostrarControles();
+const projecao = new URLSearchParams(location.search).has("projecao");
+mostrarControles(projecao ? 8000 : 3500);
+if (projecao) document.documentElement.requestFullscreen?.().catch(() => {
+  // Quando a abertura não tem permissão, o botão e a tecla F ativam a tela cheia.
+});
 buscar();
 setInterval(buscar, TELAO_INTERVALO_MS);
 // impede o computador de apagar a tela durante a projeção (se o navegador permitir)
