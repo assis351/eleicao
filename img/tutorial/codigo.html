@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#22341a">
+  <title>Votação - Eleição de Liderança</title>
+  <link rel="icon" href="../../img/favicon.png">
+
+
+
+
+
+  <link rel="stylesheet" href="../../css/style.css?v=3">
+
+<style>html{overflow:hidden}body{min-height:100vh;zoom:.86}</style></head>
+<body>
+  <header class="topo">
+    <div class="topo-conteudo estreito">
+      <span id="selo"></span>
+      <div style="min-width:0">
+        <div class="igreja" id="igreja">Igreja Cristã Presbiteriana Missionária</div>
+        <div class="titulo" id="titulo">Eleição de Liderança · Exemplo</div>
+      </div>
+      <button type="button" class="botao-letra" id="btn-letra" aria-label="Aumentar o tamanho da letra">A+</button>
+      <button type="button" class="botao-tema" id="btn-tema" aria-label="Trocar tema"></button>
+    </div>
+    <div class="faixa"></div>
+  </header>
+
+  <!-- Todas as etapas são desenhadas aqui pelo arquivo votar.js -->
+  <main class="conteudo" inert>
+    <form id="form-id" class="card pad" autocomplete="off">
+      <h2 class="titulo-etapa">Seu código de votação</h2>
+      <p class="texto-suave">Digite o código que está no seu cartão. Ele vale <strong>um voto em cada etapa</strong>.</p>
+      <div class="grupo mt-g">
+        <label class="rotulo" for="doc">Código</label>
+        <input id="doc" class="campo campo-codigo" inputmode="text" autocapitalize="characters" spellcheck="false"
+          maxlength="14" placeholder="EX: K7PD4X" required value="">
+      </div>
+
+      <button class="btn btn-verde largura-total mt-g" >
+        Continuar</button>
+
+      <p class="pequeno texto-suave" style="margin-bottom:0">O código só confere que você pode votar. O seu voto continua secreto.</p>
+    </form></main>
+
+
+
+
+
+</body>
+</html>

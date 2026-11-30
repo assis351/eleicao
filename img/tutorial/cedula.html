@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#22341a">
+  <title>Votação - Eleição de Liderança</title>
+  <link rel="icon" href="../../img/favicon.png">
+
+
+
+
+
+  <link rel="stylesheet" href="../../css/style.css?v=3">
+
+<style>html{overflow:hidden}body{min-height:100vh;zoom:.86}</style></head>
+<body>
+  <header class="topo">
+    <div class="topo-conteudo estreito">
+      <span id="selo"></span>
+      <div style="min-width:0">
+        <div class="igreja" id="igreja">Igreja Cristã Presbiteriana Missionária</div>
+        <div class="titulo" id="titulo">Eleição de Liderança · Exemplo</div>
+      </div>
+      <button type="button" class="botao-letra" id="btn-letra" aria-label="Aumentar o tamanho da letra">A+</button>
+      <button type="button" class="botao-tema" id="btn-tema" aria-label="Trocar tema"></button>
+    </div>
+    <div class="faixa"></div>
+  </header>
+
+  <!-- Todas as etapas são desenhadas aqui pelo arquivo votar.js -->
+  <main class="conteudo" inert>
+    <ol class="progresso" aria-label="Etapas da votação">
+    <li class="feito atual"><div class="barra"></div><div class="nome">Pastores</div></li><li class=""><div class="barra"></div><div class="nome">Revisão</div></li>
+    <span class="sr">Passo 1 de 2</span></ol>
+
+    <h2 class="titulo-etapa">Pastores</h2>
+    <p class="texto-suave">Para cada nome, marque <strong style="color:var(--sim-tx,var(--verde-700))">SIM</strong>,
+         <strong style="color:var(--nao-tx,var(--vermelho-700))">NÃO</strong> ou <strong style="color:var(--branco-tx,#4b5563)">BRANCO</strong>.</p>
+
+    <div class="contador" aria-live="polite">
+      <span class="completo">1 de 1 respondido</span>
+    </div>
+
+    <ul class="lista-candidatos"><li class="card candidato marcado-sim">
+    <div class="dados">
+      <span class="avatar" style="width:52px;height:52px">MA</span>
+      <div style="min-width:0">
+        <div class="nome">Pr. Marcos Almeida</div>
+
+      </div>
+    </div>
+    <div class="botoes-voto tres" role="group" aria-label="Voto para Pr. Marcos Almeida">
+      <button type="button" class="botao-voto sim ativo" data-id="1" data-valor="sim" aria-pressed="true">
+        ✓ SIM</button>
+      <button type="button" class="botao-voto nao " data-id="1" data-valor="nao" aria-pressed="false">
+        NÃO</button>
+      <button type="button" class="botao-voto branco " data-id="1" data-valor="branco" aria-pressed="false">
+        BRANCO</button>
+    </div>
+  </li>
+
+         </ul>
+
+
+
+    <div class="linha-botoes">
+      <button class="btn btn-contorno flex1" id="voltar">Voltar</button>
+      <button class="btn btn-verde flex2" id="avancar" >
+        Revisar Voto</button>
+    </div></main>
+
+
+
+
+
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#22341a">
+  <title>Votação - Eleição de Liderança</title>
+  <link rel="icon" href="../../img/favicon.png">
+
+
+
+
+
+  <link rel="stylesheet" href="../../css/style.css?v=3">
+
+<style>html{overflow:hidden}body{min-height:100vh;zoom:.86}</style></head>
+<body>
+  <header class="topo">
+    <div class="topo-conteudo estreito">
+      <span id="selo"></span>
+      <div style="min-width:0">
+        <div class="igreja" id="igreja">Igreja Cristã Presbiteriana Missionária</div>
+        <div class="titulo" id="titulo">Eleição de Liderança · Exemplo</div>
+      </div>
+      <button type="button" class="botao-letra" id="btn-letra" aria-label="Aumentar o tamanho da letra">A+</button>
+      <button type="button" class="botao-tema" id="btn-tema" aria-label="Trocar tema"></button>
+    </div>
+    <div class="faixa"></div>
+  </header>
+
+  <!-- Todas as etapas são desenhadas aqui pelo arquivo votar.js -->
+  <main class="conteudo" inert>
+    <section class="confirmado">
+      <div class="check">✓</div>
+      <h2 class="titulo-etapa mt-g">Seu voto foi registrado com sucesso!</h2>
+      <p class="texto-suave" style="font-size:19px">Obrigado por participar. Deus abençoe!</p>
+
+      <div class="card pad comprovante">
+        <div class="rotulo-c">Comprovante de votação</div>
+        <dl>
+          <div><dt>Igreja</dt><dd>Igreja Cristã Presbiteriana Missionária</dd></div>
+          <div><dt>Etapa</dt><dd>Pastores</dd></div>
+
+          <div><dt>Data e hora</dt><dd>30/11/2026 16:00</dd></div>
+          <div><dt>Protocolo</dt><dd class="mono">DEMO-1234</dd></div>
+        </dl>
+        <p class="pequeno texto-suave" style="text-align:center">O comprovante não mostra como você votou. O voto é secreto.</p>
+      </div>
+
+
+
+      <div class="nao-imprimir">
+        <button class="btn btn-contorno mt-g" onclick="window.print()">Imprimir / salvar comprovante</button>
+        <p class="mt"><a href="index.html" class="pequeno">Voltar ao início</a></p>
+      </div>
+    </section></main>
+
+
+
+
+
+</body>
+</html>

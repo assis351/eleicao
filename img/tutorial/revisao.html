@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#22341a">
+  <title>Votação - Eleição de Liderança</title>
+  <link rel="icon" href="../../img/favicon.png">
+
+
+
+
+
+  <link rel="stylesheet" href="../../css/style.css?v=3">
+
+<style>html{overflow:hidden}body{min-height:100vh;zoom:.86}</style></head>
+<body>
+  <header class="topo">
+    <div class="topo-conteudo estreito">
+      <span id="selo"></span>
+      <div style="min-width:0">
+        <div class="igreja" id="igreja">Igreja Cristã Presbiteriana Missionária</div>
+        <div class="titulo" id="titulo">Eleição de Liderança · Exemplo</div>
+      </div>
+      <button type="button" class="botao-letra" id="btn-letra" aria-label="Aumentar o tamanho da letra">A+</button>
+      <button type="button" class="botao-tema" id="btn-tema" aria-label="Trocar tema"></button>
+    </div>
+    <div class="faixa"></div>
+  </header>
+
+  <!-- Todas as etapas são desenhadas aqui pelo arquivo votar.js -->
+  <main class="conteudo" inert>
+    <ol class="progresso" aria-label="Etapas da votação">
+    <li class="feito"><div class="barra"></div><div class="nome">Pastores</div></li><li class="feito atual"><div class="barra"></div><div class="nome">Revisão</div></li>
+    <span class="sr">Passo 2 de 2</span></ol>
+    <h2 class="titulo-etapa">Revise seu voto</h2>
+    <p class="texto-suave">Confira com atenção. Depois de confirmar não será possível alterar.</p>
+    <div class="mt"><div class="card pad revisao-bloco">
+      <div class="cabeca"><h3>Pastores</h3>
+        <button class="link-btn laranja" data-ir="1">Alterar</button></div>
+      <ul class="revisao-lista"><li><span class="avatar" style="width:52px;height:52px">MA</span><span class="nome">Pr. Marcos Almeida</span>
+          <span class="etiqueta sim">SIM</span></li></ul>
+    </div></div>
+
+    <div class="linha-botoes" style="flex-wrap:wrap-reverse">
+      <button class="btn btn-contorno flex1" id="corrigir" >Voltar para corrigir</button>
+      <button class="btn btn-principal btn-grande flex2" id="confirmar" >
+        Confirmar Voto</button>
+    </div></main>
+
+
+
+
+
+</body>
+</html>

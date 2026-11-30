@@ -311,19 +311,24 @@ function desenharMensagem(d, votos, tutorial) {
     : "Aguarde a abertura e toque em Votar.";
   const lista = tutorial ? [
     { texto: "1. Abra a câmera do celular e aponte para o QR Code.", ref: "" },
-    { texto: "2. Abra o link. " + acesso, ref: "" },
-    { texto: "3. Marque sua opção em cada tela e avance.", ref: "" },
-    { texto: "4. Revise suas escolhas, toque em Confirmar Voto e aguarde o comprovante.", ref: "" },
+    { texto: "2. Abra o link. " + acesso, ref: "", tela: d.settings?.usar_codigo ? "codigo" : d.requireId ? "identificacao" : "cedula" },
+    { texto: "3. Marque sua opção em cada tela e avance.", ref: "", tela: "cedula" },
+    { texto: "4. Revise suas escolhas e toque em Confirmar Voto.", ref: "", tela: "revisao" },
+    { texto: "5. Aguarde a confirmação de que seu voto foi registrado.", ref: "", tela: "comprovante" },
   ] : listaMensagens(d);
+  const slide = (m) => !tutorial ? htmlMensagem(m) : `<div class="t-guia">
+    <div>${htmlMensagem(m)}</div>
+    ${m.tela ? `<iframe title="Exemplo da tela de votação" src="img/tutorial/${m.tela}.html" sandbox></iframe>`
+      : mostrarQR ? `<div class="t-qr"><div class="qr">${svgQR(endereco)}</div></div>` : ""}
+  </div>`;
   msgIdx = tutorial ? 0 : msgIdx % lista.length;
   const rodape = d.faseAberta
     ? `<span class="t-estado"><i></i>Votação aberta</span><span>Vote pelo celular</span>`
     : votos > 0 ? "Em instantes: o resultado desta etapa"
     : `A seguir: <strong>Etapa ${d.fase} · ${esc(d.faseLabel)}</strong>`;
   palco.innerHTML = `<section class="t-msg">
-      <div class="t-msg-caixa" id="t-msg">${htmlMensagem(lista[msgIdx])}</div>
+      <div class="t-msg-caixa" id="t-msg">${slide(lista[msgIdx])}</div>
       ${lista.length > 1 ? `<div class="t-msg-pontos" id="t-msg-pontos">${lista.map((_, i) => `<i class="${i === msgIdx ? "on" : ""}"></i>`).join("")}</div>` : ""}
-      ${tutorial && mostrarQR ? `<div class="t-qr" style="width:min(20vw,240px);padding:12px;margin:0 auto"><div class="qr">${svgQR(endereco)}</div></div>` : ""}
       <div class="t-msg-rodape">${tutorial ? "Aguarde a mesa abrir a votação. Para votar em papel, procure a mesa." : rodape}</div>
     </section>`;
   if (lista.length < 2) return;
@@ -333,7 +338,7 @@ function desenharMensagem(d, votos, tutorial) {
     caixa.classList.add("saindo");
     setTimeout(() => {
       msgIdx = (msgIdx + 1) % lista.length;
-      caixa.innerHTML = htmlMensagem(lista[msgIdx]);
+      caixa.innerHTML = slide(lista[msgIdx]);
       caixa.classList.remove("saindo");
       $$("#t-msg-pontos i").forEach((p, i) => p.classList.toggle("on", i === msgIdx));
     }, 650);

@@ -102,6 +102,11 @@
     /* mensagens entre etapas (versículos e avisos) */
     .t-msg { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4vh; }
     .t-msg-caixa { max-width: 80vw; transition: opacity .6s, transform .6s; }
+    .t-guia{display:flex;align-items:center;gap:4vw;text-align:left}
+    .t-guia > div:first-child{flex:1}
+    .t-guia iframe{width:min(32vw,440px);height:min(62vh,610px);border:2px solid #fff8;border-radius:18px;pointer-events:none;flex:none}
+    .t-guia .t-qr{width:min(23vw,31vh);flex:none}
+    .t-guia .t-msg-texto.aviso{font-size:clamp(20px,4.4vw,8vh)}
     .t-msg-caixa.saindo { opacity: 0; transform: translateY(-1.5vh); }
     .t-msg-aspas { display: block; font-family: Georgia, "Times New Roman", serif; font-size: max(60px, 18vh); line-height: .6; height: 8vh;
       color: var(--laranja-500); }
@@ -199,6 +204,6 @@
   <script src="js/config.js"></script>
   <script src="js/comum.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="js/telao.js?v=9"></script>
+  <script src="js/telao.js?v=10"></script>
 </body>
 </html>
