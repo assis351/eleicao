@@ -308,7 +308,7 @@ function desenharMensagem(d, votos, tutorial) {
   pararMensagens();
   const lista = tutorial ? [
     { texto: "1. Abra a câmera do celular e aponte para o QR Code.", ref: "" },
-    { texto: "2. Abra o link, digite o código recebido da mesa e toque em Continuar.", ref: "", tela: "codigo" },
+    { texto: "2. Abra o link, informe seu nome completo e o código recebido da mesa e toque em Continuar. Repita em cada etapa.", ref: "", tela: "codigo" },
     { texto: "3. Marque sua opção em cada tela e avance.", ref: "", tela: "cedula" },
     { texto: "4. Revise suas escolhas e toque em Confirmar Voto.", ref: "", tela: "revisao" },
     { texto: "5. Aguarde a confirmação de que seu voto foi registrado.", ref: "", tela: "comprovante" },

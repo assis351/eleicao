@@ -96,7 +96,7 @@ Apps Script → no topo do código mude `var ADMIN_SENHA = "3524";` → Salvar �
 
 > Graça e paz! A votação para a liderança 2026 está aberta até DD/MM às HH:MM.
 > Vote aqui: https://SEU-USUARIO.github.io/eleicao/
-> Use seu nome e seu CPF (ou o código que você recebeu).
+> Informe seu nome completo e o código que você recebeu em cada etapa.
 
 Não envie o link do `admin.html`.
 

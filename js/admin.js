@@ -894,7 +894,7 @@ async function acaoEtapa(acao, botao) {
     /atenção|falta|deixe|sem nome/i.test(dados.aviso || "") ? "aviso" : "info");
 }
 
-// Cartões de código para imprimir e recortar (10 por folha A4), cada um com QR Code que já abre a cédula
+// Cartões de código para imprimir e recortar (10 por folha A4), cada um com QR Code que abre a tela de identificação
 function imprimirCartoes() {
   const lista = comCodigo();
   if (!lista.length) return;
@@ -914,7 +914,7 @@ function imprimirCartoes() {
         <div class="inst">Aponte a câmera para o QR Code<br>ou acesse <b>${esc(site)}</b> e digite o código.<br>
           Vale <b>1 voto em cada etapa</b>. Não empreste.</div>
       </div>
-      <div class="qr">${svgQR(base + "?codigo=" + encodeURIComponent(v.doc), "#000")}</div>
+      <div class="qr">${svgQR(base, "#000")}</div>
     </div>`;
   }).join("");
   janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Cartões de votação</title>

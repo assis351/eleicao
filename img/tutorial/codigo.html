@@ -31,9 +31,13 @@
   <!-- Todas as etapas são desenhadas aqui pelo arquivo votar.js -->
   <main class="conteudo" inert>
     <form id="form-id" class="card pad" autocomplete="off">
-      <h2 class="titulo-etapa">Seu código de votação</h2>
-      <p class="texto-suave">Digite o código que está no seu cartão. Ele vale <strong>um voto em cada etapa</strong>.</p>
+      <h2 class="titulo-etapa">Identificação</h2>
+      <p class="texto-suave">Informe seu nome completo e o código do cartão em cada etapa. Ele vale <strong>um voto em cada etapa</strong>.</p>
       <div class="grupo mt-g">
+        <label class="rotulo" for="nome">Nome completo</label>
+        <input id="nome" class="campo" autocomplete="off" placeholder="Ex: Maria da Silva" required>
+      </div>
+      <div class="grupo">
         <label class="rotulo" for="doc">Código</label>
         <input id="doc" class="campo campo-codigo" inputmode="text" autocapitalize="characters" spellcheck="false"
           maxlength="14" placeholder="EX: K7PD4X" required value="">
@@ -42,7 +46,7 @@
       <button class="btn btn-verde largura-total mt-g" >
         Continuar</button>
 
-      <p class="pequeno texto-suave" style="margin-bottom:0">O código só confere que você pode votar. O seu voto continua secreto.</p>
+      <p class="pequeno texto-suave" style="margin-bottom:0">Seus dados são usados para a identificação. O seu voto continua secreto.</p>
     </form></main>
 
 

@@ -18,7 +18,6 @@ const estado = {
   jaVotou: false,
   enviando: false,
   comprovante: null,
-  autoConferir: false, // código veio do QR do cartão: confere sozinho
 };
 
 const app = document.getElementById("app");
@@ -30,6 +29,13 @@ const COMPROVANTE = () => N() + 2;
 // Abre na hora com os dados guardados no aparelho (se forem recentes) e confere com o servidor.
 // Se algo mudou (etapa, candidatos, votação aberta/fechada), redesenha com os dados novos.
 (async function iniciar() {
+  try { localStorage.removeItem("codigo_votacao"); } catch { /* armazenamento indisponível */ }
+  const parametros = new URLSearchParams(location.search);
+  if (parametros.has("codigo")) {
+    parametros.delete("codigo");
+    const busca = parametros.toString();
+    history.replaceState(null, "", location.pathname + (busca ? "?" + busca : "") + location.hash);
+  }
   const guardada = lerInfoGuardada(5 * 60000);
   if (guardada) aplicarInfo(guardada);
   const { ok, dados } = await chamarComFila("info", {}, { limiteMs: 60000 });
@@ -40,7 +46,7 @@ const COMPROVANTE = () => N() + 2;
   guardarInfo(dados);
   if (guardada && JSON.stringify(guardada) === JSON.stringify(dados)) return; // nada mudou
   if (estado.enviando || (estado.info && estado.etapa === COMPROVANTE())) return;
-  Object.assign(estado, { etapa: 0, respostas: {}, erro: "", jaVotou: false, autoConferir: false });
+  Object.assign(estado, { etapa: 0, nome: "", doc: "", primeiroNome: "", respostas: {}, erro: "", jaVotou: false });
   aplicarInfo(dados);
 })();
 
@@ -52,17 +58,8 @@ function aplicarInfo(dados) {
   $("#titulo").textContent = dados.fase ? `${dados.title} · ${dados.fase_label}` : dados.title;
   if (dados.status === "open" && !dados.usar_codigo)
     return aviso("Votação temporariamente indisponível", "A mesa precisa ativar a votação por código no painel.");
-  const daUrl = new URLSearchParams(location.search).get("codigo");
-  if (daUrl) { guardarCodigo(daUrl); history.replaceState(null, "", location.pathname); }
-  estado.doc = lerCodigo();
-  estado.autoConferir = !!estado.doc;
   desenhar();
 }
-
-// o código fica guardado neste aparelho para as próximas etapas
-function guardarCodigo(c) { try { localStorage.setItem("codigo_votacao", String(c).trim().toUpperCase()); } catch { /* ok */ } }
-function lerCodigo() { try { return localStorage.getItem("codigo_votacao") || ""; } catch { return ""; } }
-function esquecerCodigo() { try { localStorage.removeItem("codigo_votacao"); } catch { /* ok */ } }
 
 // embaralha (Fisher-Yates) com números aleatórios do próprio aparelho
 function embaralhar(lista) {
@@ -131,49 +128,65 @@ function telaCodigo() {
     : "";
   app.innerHTML = `
     <form id="form-id" class="card pad" autocomplete="off">
-      <h2 class="titulo-etapa">Seu código de votação</h2>
-      <p class="texto-suave">Digite o código que está no seu cartão. Ele vale <strong>um voto em cada etapa</strong>.</p>
+      <h2 class="titulo-etapa">Identificação</h2>
+      <p class="texto-suave">Informe seu nome completo e o código do cartão em cada etapa. Ele vale <strong>um voto em cada etapa</strong>.</p>
       <div class="grupo mt-g">
+        <label class="rotulo" for="nome">Nome completo</label>
+        <input id="nome" class="campo" autocomplete="off" placeholder="Ex: Maria da Silva" required value="${esc(estado.nome)}" ${estado.enviando ? "disabled" : ""}>
+      </div>
+      <div class="grupo">
         <label class="rotulo" for="doc">Código</label>
         <input id="doc" class="campo campo-codigo" inputmode="text" autocapitalize="characters" spellcheck="false"
-          maxlength="14" placeholder="EX: K7PD4X" required value="${esc(estado.doc)}">
+          maxlength="14" placeholder="EX: K7PD4X" required value="${esc(estado.doc)}" ${estado.enviando ? "disabled" : ""}>
       </div>
       ${erroHtml}
       <button class="btn btn-verde largura-total mt-g" ${estado.enviando ? "disabled" : ""}>
         ${estado.enviando ? "Conferindo…" : "Continuar"}</button>
       ${estado.doc && !estado.enviando ? `<p style="text-align:center;margin:14px 0 0">
         <button type="button" class="link-btn pequeno" id="outro-codigo">Usar outro código</button></p>` : ""}
-      <p class="pequeno texto-suave" style="margin-bottom:0">O código só confere que você pode votar. O seu voto continua secreto.</p>
+      <p class="pequeno texto-suave" style="margin-bottom:0">Seus dados são usados para a identificação. O seu voto continua secreto.</p>
     </form>`;
 
   const conferir = async () => {
     estado.erro = ""; estado.jaVotou = false;
-    if (/^\d{11}$/.test(estado.doc.replace(/[.\-\s]/g, ""))) {
+    if (estado.enviando) return;
+    if (!estado.nome) {
+      estado.erro = "Informe seu nome completo.";
+      desenhar();
+      $("#nome").focus();
+      return;
+    }
+    if (!estado.doc || /^\d{11}$/.test(estado.doc.replace(/[.\-\s]/g, ""))) {
       estado.erro = "Digite o código que recebeu da mesa.";
       return desenhar();
     }
     estado.enviando = true;
     desenhar();
-    const { ok, dados } = await chamarComFila("check", { doc: estado.doc }, { limiteMs: 120000 });
+    const { ok, dados } = await chamarComFila("check", { name: estado.nome, doc: estado.doc }, { limiteMs: 120000 });
     estado.enviando = false;
     if (!ok) {
       estado.erro = dados.error || "Erro inesperado.";
       estado.jaVotou = !!dados.alreadyVoted;
       return desenhar();
     }
-    guardarCodigo(estado.doc);
+    estado.primeiroNome = dados.firstName || estado.nome.split(/\s+/)[0];
     irPara(1);
   };
   $("#form-id").addEventListener("submit", (e) => {
     e.preventDefault();
-    estado.doc = $("#doc").value.trim().toUpperCase();
+    if (estado.enviando) return;
+    const nome = $("#nome").value.trim();
+    const codigo = $("#doc").value.trim().toUpperCase();
+    if (nome !== estado.nome || codigo !== estado.doc) estado.respostas = {};
+    estado.nome = nome;
+    estado.doc = codigo;
     conferir();
   });
   $("#outro-codigo")?.addEventListener("click", () => {
-    esquecerCodigo(); estado.doc = ""; estado.erro = ""; estado.jaVotou = false;
-    desenhar(); $("#doc").focus();
+    estado.nome = ""; estado.doc = ""; estado.primeiroNome = "";
+    estado.respostas = {}; estado.erro = ""; estado.jaVotou = false;
+    desenhar(); $("#nome").focus();
   });
-  if (estado.autoConferir) { estado.autoConferir = false; conferir(); }
 }
 
 // ---------- cédula de uma categoria ----------
@@ -383,6 +396,7 @@ async function confirmar() {
     return desenhar();
   }
   estado.comprovante = { protocolo: dados.protocol || "confirmado", em: dados.at || new Date().toISOString() };
+  Object.assign(estado, { nome: "", doc: "", primeiroNome: "" });
   irPara(COMPROVANTE());
 }
 
@@ -415,7 +429,6 @@ function telaComprovante() {
         <dl>
           <div><dt>Igreja</dt><dd>${esc(estado.info.church_name)}</dd></div>
           <div><dt>Etapa</dt><dd>${esc(estado.info.fase_label)}</dd></div>
-          ${estado.nome ? `<div><dt>Eleitor</dt><dd>${esc(estado.nome)}</dd></div>` : ""}
           <div><dt>Data e hora</dt><dd>${dataHora(c.em)}</dd></div>
           <div><dt>Protocolo</dt><dd class="mono">${esc(c.protocolo)}</dd></div>
         </dl>
