@@ -107,11 +107,12 @@ function desenhar() {
 
   // entre etapas (etapa ainda não aberta e sem votos) o telão mostra as mensagens sozinho
   const entreEtapas = modo === "contador" && !d.faseAberta && votos === 0;
-  if (modo === "mensagem" || entreEtapas) {
-    const assin = ["mensagem", d.fase, d.faseAberta, votos > 0, d.settings?.telao_mensagens || ""].join("|");
+  const tutorial = d.fase === 1 && !d.faseAberta && votos === 0;
+  if (tutorial || modo === "mensagem" || entreEtapas) {
+    const assin = ["mensagem", tutorial, d.requireId, d.settings?.usar_codigo, mostrarQR, d.fase, d.faseAberta, votos > 0, d.settings?.telao_mensagens || ""].join("|");
     if (assin === desenhado) return;
     desenhado = assin;
-    return desenharMensagem(d, votos);
+    return desenharMensagem(d, votos, tutorial);
   }
   pararMensagens();
 
@@ -302,9 +303,17 @@ function htmlMensagem(m) {
     : `<div class="t-msg-texto aviso${longo}">${texto}</div>`;
 }
 
-function desenharMensagem(d, votos) {
+function desenharMensagem(d, votos, tutorial) {
   pararMensagens();
-  const lista = listaMensagens(d);
+  const acesso = d.settings?.usar_codigo ? "Digite o código recebido da mesa e continue."
+    : d.requireId ? "Informe seu nome e seu CPF ou código de eleitor."
+    : "Aguarde a abertura e toque em Votar.";
+  const lista = tutorial ? [
+    { texto: "1. Abra a câmera do celular e aponte para o QR Code.", ref: "" },
+    { texto: "2. Abra o link. " + acesso, ref: "" },
+    { texto: "3. Marque sua opção em cada tela e avance.", ref: "" },
+    { texto: "4. Revise suas escolhas, toque em Confirmar Voto e aguarde o comprovante.", ref: "" },
+  ] : listaMensagens(d);
   msgIdx = msgIdx % lista.length;
   const rodape = d.faseAberta
     ? `<span class="t-estado"><i></i>Votação aberta</span><span>Vote pelo celular</span>`
@@ -313,7 +322,8 @@ function desenharMensagem(d, votos) {
   palco.innerHTML = `<section class="t-msg">
       <div class="t-msg-caixa" id="t-msg">${htmlMensagem(lista[msgIdx])}</div>
       ${lista.length > 1 ? `<div class="t-msg-pontos" id="t-msg-pontos">${lista.map((_, i) => `<i class="${i === msgIdx ? "on" : ""}"></i>`).join("")}</div>` : ""}
-      <div class="t-msg-rodape">${rodape}</div>
+      ${tutorial && mostrarQR ? `<div class="t-qr" style="width:min(20vw,240px);padding:12px;margin:0 auto"><div class="qr">${svgQR(endereco)}</div></div>` : ""}
+      <div class="t-msg-rodape">${tutorial ? "A votação começa quando a mesa abrir a primeira etapa. Para votar em papel, procure a mesa." : rodape}</div>
     </section>`;
   if (lista.length < 2) return;
   msgTimer = setInterval(() => {

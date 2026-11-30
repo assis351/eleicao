@@ -72,7 +72,7 @@ async function carregarCatalogo() {
   if (!ok || !dados.catalogo) return; // servidor antigo: usa as listas fixas acima
   ELEICAO = dados.eleicao;
   CATEGORIAS = dados.catalogo.categorias.map((c) => ({
-    key: c.key, singular: c.singular, fase: c.fase, cargo: c.modo === "cargo",
+    key: c.key, singular: c.singular, tipo: c.tipo, fase: c.fase, cargo: c.modo === "cargo",
     label: `${c.label} (etapa ${c.fase})`,
   }));
   FASES = dados.catalogo.fases.map((f) => CATEGORIAS.some((c) => c.fase === f.n && faseComRegraPorCargo(c))
@@ -713,7 +713,7 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
   const atual = s.fase, aberta = s.fase_aberta;
   const prox = FASES[atual]; // próxima etapa (ou undefined na última)
 
-  const nomesDaFase = (n) => todos.filter((x) => CATEGORIAS.find((k) => k.key === x.category).fase === n);
+  const nomesDaFase = (n) => todos.filter((x) => CATEGORIAS.find((k) => k.key === x.category)?.fase === n);
   const cargosTexto = (n) => res.categories.filter((k) => k.fase === n).flatMap((k) =>
     k.candidates.filter((x) => x.status === "eleito").map((x) => `${x.cargo || "Eleito"}: ${x.name}`));
 
@@ -743,6 +743,7 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
       <p class="pequeno texto-suave" style="margin:6px 0 0">${f.como}</p>
       ${estadoF !== "futura" ? `<p class="pequeno" style="margin:6px 0 0">${votos} voto(s) recebido(s)</p>` : ""}
       ${lista}${resultado}
+      <button class="btn btn-contorno btn-pequeno mt" data-imprimir-cedula="${f.n}" ${nomes.length ? "" : "disabled"}>Imprimir cédula</button>
     </div>`;
   }).join("");
 
@@ -823,6 +824,10 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
     <div style="display:grid;gap:14px">${cartoes}</div>`;
 
   $$("[data-acao]", caixa).forEach((b) => b.addEventListener("click", () => acaoEtapa(b.dataset.acao, b)));
+  $$("[data-imprimir-cedula]", caixa).forEach((b) => b.addEventListener("click", () => {
+    const fase = FASES.find((f) => f.n === Number(b.dataset.imprimirCedula));
+    imprimirCedula(fase, nomesDaFase(fase.n), s);
+  }));
   $("#b-qrcode").addEventListener("click", abrirQRCode);
   $("#b-ata").addEventListener("click", abrirFormularioAta);
   $("#q-salvar").addEventListener("click", async (e) => {
@@ -994,4 +999,39 @@ async function salvarPapel(dadosPapel, botao) {
     return;
   }
   await abaEleitores("Votação em papel atualizada.");
+}
+
+function imprimirCedula(fase, candidatos, configuracao) {
+  const linha = (rotulo) => `<span class="opcao"><span class="quadrado"></span>${esc(rotulo)}</span>`;
+  const blocos = CATEGORIAS.filter((cat) => cat.fase === fase.n).map((cat) => {
+    const nomes = candidatos.filter((c) => c.category === cat.key);
+    if (!nomes.length) return "";
+    const porCargo = faseComRegraPorCargo(cat);
+    const disputa = porCargo && nomes.length > 1;
+    const escolha = disputa || (!porCargo && cat.tipo === "escolha");
+    return `<section><h2>${esc(cat.singular)}</h2>
+      <p>${escolha ? "Marque apenas uma opção neste cargo." : "Marque uma opção para cada nome."}</p>
+      ${escolha
+        ? nomes.map((c) => `<div class="linha">${linha(c.name)}</div>`).join("") +
+          (disputa ? `<div class="linha">${linha("NÃO para todos os nomes")}</div>` : "") +
+          `<div class="linha">${linha("BRANCO")}</div>`
+        : nomes.map((c) => `<div class="linha"><strong>${esc(c.name)}</strong><div>${["SIM", "NÃO", "BRANCO"].map(linha).join("")}</div></div>`).join("")}
+    </section>`;
+  }).join("");
+  const janela = window.open("", "_blank");
+  if (!janela) return alert("Permita pop-ups para abrir a cédula.");
+  janela.opener = null;
+  janela.document.open();
+  janela.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Cédula · Etapa ${fase.n}</title>
+    <style>
+      @page{size:A4;margin:13mm}body{font:12pt system-ui;color:#111;max-width:185mm;margin:24px auto;padding:0 12px}
+      h1{font-size:20pt;margin:4px 0}h2{font-size:13pt;margin:0}p{margin:5px 0 8px}
+      section{border-top:1px solid;padding:8px 0}.linha{break-inside:avoid;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;padding:6px 0;border-bottom:1px solid #ddd}
+      .opcao{display:inline-flex;align-items:center;gap:5px;margin-right:12px;white-space:nowrap}.quadrado{width:4mm;height:4mm;border:1px solid}
+      @media print{body{margin:0;padding:0}button{display:none}h2{break-after:avoid}}
+    </style><body><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button>
+    <header><p>${esc(configuracao.church_name || "")}</p><h1>${esc(ELEICAO.nome)} · Etapa ${fase.n}</h1>
+    <p><strong>${esc(fase.label)}</strong> · Voto secreto. Deixe a cédula sem identificação.</p></header>
+    ${blocos}</body></html>`);
+  janela.document.close();
 }
