@@ -111,3 +111,18 @@ Não envie o link do `admin.html`.
   dia não há problema. Se todos forem votar no **mesmo minuto** (ex: logo após o culto), alguns podem esperar
   ou precisar clicar de novo em "Confirmar Voto" — prefira deixar a votação aberta por um período maior.
 - **Backup:** no final, na planilha: **Arquivo → Fazer download → Microsoft Excel (.xlsx)**.
+
+## Cédula dos cargos da Diretoria
+
+A etapa 4 da Assembleia Geral e os cargos de superintendente e secretário
+(1º e 2º) da EBD usam a quantidade de nomes cadastrados por cargo. Com um nome,
+as opções são SIM, NÃO e BRANCO. Em disputa, o eleitor pode escolher um único
+nome, votar NÃO para todos ou votar em branco.
+
+O Apps Script incluído neste ZIP é anterior à Assembleia Geral e à EBD.
+Mantenha a implantação atual. Antes de usar a cédula em uma eleição real,
+valide em uma cópia de teste do Apps Script atual se a ação `vote` aceita e
+apura as três combinações em cada disputa: um `true` e os demais `false`,
+todos `false` para rejeição e todos `"branco"` para voto em branco. A
+validação no servidor deve rejeitar múltiplos `true` e misturas de
+`"branco"` com SIM ou NÃO no mesmo cargo em disputa.

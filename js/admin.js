@@ -2,7 +2,7 @@
 // PAINEL ADMINISTRATIVO
 // Abas: Resultados | Etapas | Candidatos | Eleitores | Configurações
 // ================================================================
-// cargo: true = cargo da diretoria (um nome indicado só)
+// cargo: true = cargo da diretoria
 let CATEGORIAS = [
   { key: "pastor", label: "Pastores (etapa 1)", singular: "Pastor", fase: 1 },
   { key: "presbitero", label: "Presbíteros (etapa 2)", singular: "Presbítero", fase: 2 },
@@ -18,9 +18,16 @@ let FASES = [
   { n: 1, label: "Pastores", como: "SIM, NÃO ou BRANCO em cada nome. Eleito quem passar do % mínimo." },
   { n: 2, label: "Presbíteros", como: "SIM, NÃO ou BRANCO em cada nome. Eleito quem passar do % mínimo." },
   { n: 3, label: "Diáconos", como: "SIM, NÃO ou BRANCO em cada nome. Eleito quem passar do % mínimo." },
-  { n: 4, label: "Diretoria", como: "Uma votação só, cargo a cargo: Presidente → Vice-presidente → 1º Secretário → 2º Secretário → Tesoureiro. Um nome indicado em cada cargo (cadastre ou troque na aba Candidatos). SIM, NÃO ou BRANCO; fica com o cargo quem passar do % mínimo." },
+  { n: 4, label: "Diretoria", como: "Uma votação só, cargo a cargo: Presidente → Vice-presidente → 1º Secretário → 2º Secretário → Tesoureiro. Um nome recebe SIM, NÃO ou BRANCO. Em disputa, escolha um nome, vote NÃO para todos ou vote em branco." },
   { n: 5, label: "Exame de Contas", como: "Você cadastra os nomes na aba Candidatos. SIM, NÃO ou BRANCO; os mais votados ocupam as vagas." },
 ];
+
+const regraDiretoria = "Com um nome, vote SIM, NÃO ou BRANCO. Com dois ou mais, escolha um nome, vote NÃO para todos ou vote em branco.";
+function faseComRegraPorCargo(cat) {
+  return ELEICAO.id === "ebd"
+    ? /superintend|secret[aá]ri/i.test(`${cat.key} ${cat.label}`)
+    : ELEICAO.id === "assembleia" && Number(cat.fase) === 4;
+}
 
 // ---------- Login ----------
 (async function iniciar() {
@@ -68,7 +75,9 @@ async function carregarCatalogo() {
     key: c.key, singular: c.singular, fase: c.fase, cargo: c.modo === "cargo",
     label: `${c.label} (etapa ${c.fase})`,
   }));
-  FASES = dados.catalogo.fases;
+  FASES = dados.catalogo.fases.map((f) => CATEGORIAS.some((c) => c.fase === f.n && faseComRegraPorCargo(c))
+    ? { ...f, como: regraDiretoria }
+    : f);
   $("#painel .topo .titulo").textContent = ELEICAO.nome;
   const barra = $("#barra-eleicao");
   barra.innerHTML = `
@@ -177,8 +186,8 @@ function desenharCandidatos(msg = "") {
           ${CATEGORIAS.map((c) => `<button type="button" data-cat="${c.key}" class="${f.category === c.key ? "ativo" : ""}">${c.singular}</button>`).join("")}
         </div>
       </div>
-      ${CATEGORIAS.find((c) => c.key === f.category)?.cargo ? `<p class="pequeno texto-suave" style="margin-top:-6px">
-        Cargo (etapa ${CATEGORIAS.find((c) => c.key === f.category).fase}): cadastre o indicado. Com <strong>dois ou mais nomes</strong> no mesmo cargo vira disputa (SIM/NÃO em cada; fica quem tiver mais SIM acima do %). Para retirar, use "Excluir" no nome.</p>` : ""}
+      ${CATEGORIAS.some((c) => c.key === f.category && faseComRegraPorCargo(c)) ? `<p class="pequeno texto-suave" style="margin-top:-6px">
+        Cargo (etapa ${CATEGORIAS.find((c) => c.key === f.category).fase}): com um candidato, vote SIM, NÃO ou BRANCO. Com <strong>dois ou mais candidatos</strong>, escolha um nome, vote NÃO para todos ou vote em branco.</p>` : ""}
       <div class="grupo"><label class="rotulo" for="c-nome">Nome</label>
         <input id="c-nome" class="campo" required value="${esc(f.name)}" placeholder="Ex: Diac. João Silva"></div>
       <div class="grupo"><label class="rotulo" for="c-desc">Breve descrição</label>

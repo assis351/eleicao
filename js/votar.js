@@ -3,9 +3,7 @@
 // A cédula muda conforme a ETAPA atual (o admin controla no painel):
 // Em toda cédula há a opção BRANCO (contada, mas fora da porcentagem).
 //   Etapas 1, 2 e 3: Pastores, Presbíteros, Diáconos (SIM, NÃO ou BRANCO em cada nome)
-//   Etapa 4: Diretoria — uma tela por cargo, um nome indicado em cada:
-//            Presidente -> Vice-presidente -> 1º Secretário -> 2º Secretário -> Tesoureiro
-//            (com um nome só, ao marcar SIM/NÃO/BRANCO já passa para o próximo cargo)
+//   Diretoria da Assembleia (etapa 4) e cargos da EBD: cédula definida pelo número de candidatos.
 //   Etapa 5: Exame de Contas (SIM, NÃO ou BRANCO em cada nome)
 // Telas: 0 identificação (opcional) -> uma tela por categoria -> revisão -> comprovante
 // ================================================================
@@ -237,12 +235,26 @@ function telaIdentificacao() {
 }
 
 // ---------- cédula de uma categoria ----------
+function usaRegraPorCargo(cat) {
+  const { eleicao_id: eleicao, fase } = estado.info;
+  if (eleicao === "ebd") {
+    return /superintend|secret[aá]ri/i.test(`${cat.key} ${cat.label}`);
+  }
+  return (!eleicao || eleicao === "assembleia") && Number(fase) === 4;
+}
+
+function escolhaUnica(cat, lista) {
+  return usaRegraPorCargo(cat) ? lista.length > 1 : cat.tipo === "escolha";
+}
+
 function telaCedula(cat) {
   const lista = candidatosDa(cat.key);
-  const escolha = cat.tipo === "escolha";
+  const escolha = escolhaUnica(cat, lista);
+  const permiteRejeitar = escolha && usaRegraPorCargo(cat);
   const emBranco = escolha && lista.length > 0 && lista.every((c) => estado.respostas[c.id] === "branco");
+  const rejeitados = permiteRejeitar && lista.every((c) => estado.respostas[c.id] === false);
   const feitos = escolha
-    ? (emBranco || lista.some((c) => estado.respostas[c.id] === true) ? lista.length : 0)
+    ? (emBranco || rejeitados || lista.some((c) => estado.respostas[c.id] === true) ? lista.length : 0)
     : lista.filter((c) => estado.respostas[c.id] !== undefined).length;
   const completo = lista.length > 0 && feitos === lista.length;
   const faltam = lista.length - feitos;
@@ -252,23 +264,24 @@ function telaCedula(cat) {
     ${estado.etapa === 1 && estado.primeiroNome ? `<p class="texto-suave pequeno">Olá, <strong>${esc(estado.primeiroNome)}</strong>!</p>` : ""}
     <h2 class="titulo-etapa">${cat.label}</h2>
     <p class="texto-suave">${escolha
-      ? `Toque no nome de <strong>um</strong> candidato para escolher o seu voto, ou vote em branco.`
+      ? `Toque no nome de <strong>um</strong> candidato${permiteRejeitar ? ", vote NÃO para todos os nomes" : ""} ou vote em branco.`
       : `Para cada nome, marque <strong style="color:var(--sim-tx,var(--verde-700))">SIM</strong>,
          <strong style="color:var(--nao-tx,var(--vermelho-700))">NÃO</strong> ou <strong style="color:var(--branco-tx,#4b5563)">BRANCO</strong>.`}</p>
 
     <div class="contador" aria-live="polite">
       <span class="${completo ? "completo" : ""}">${escolha
-        ? (emBranco ? "Voto em branco" : completo ? "1 nome escolhido" : "Nenhum nome escolhido")
+        ? (emBranco ? "Voto em branco" : rejeitados ? "NÃO para todos" : completo ? "1 nome escolhido" : "Nenhum nome escolhido")
         : `${feitos} de ${lista.length} respondido${lista.length === 1 ? "" : "s"}`}</span>
     </div>
 
     ${lista.length === 0
       ? `<p class="card pad texto-suave" style="text-align:center">Nenhum candidato nesta categoria.</p>`
       : `<ul class="lista-candidatos">${lista.map((c) => (escolha ? cartaoEscolha(c) : cartaoCandidato(c))).join("")}
-         ${escolha ? cartaoBrancoEscolha(emBranco) : ""}</ul>`}
+         ${permiteRejeitar ? cartaoRejeitarEscolha(rejeitados) : ""}
+         ${escolha ? cartaoBrancoEscolha(emBranco, permiteRejeitar) : ""}</ul>`}
 
     ${!completo && lista.length ? `<p class="pequeno texto-suave mt">${escolha
-      ? "Escolha um nome (ou vote em branco) para continuar."
+      ? (permiteRejeitar ? "Marque uma das opções para continuar." : "Escolha um nome (ou vote em branco) para continuar.")
       : `Responda todos os nomes para continuar. Ainda falta${faltam === 1 ? "" : "m"} ${faltam}.`}</p>` : ""}
 
     <div class="linha-botoes">
@@ -290,6 +303,10 @@ function telaCedula(cat) {
       if (umSo) setTimeout(() => { if (estado.etapa === etapaAgora) irPara(etapaAgora + 1); }, 650);
     })
   );
+  $(".botao-rejeitar-escolha", app)?.addEventListener("click", () => {
+    lista.forEach((c) => { estado.respostas[c.id] = false; });
+    redesenhar();
+  });
   // em branco no "escolher 1 nome": marca todos da categoria como "branco"
   $$(".botao-branco-escolha", app).forEach((b) =>
     b.addEventListener("click", () => { lista.forEach((c) => { estado.respostas[c.id] = "branco"; }); redesenhar(); })
@@ -345,10 +362,19 @@ function cartaoEscolha(c) {
   </li>`;
 }
 
-function cartaoBrancoEscolha(ativo) {
+function cartaoRejeitarEscolha(ativo) {
+  return `<li class="card candidato ${ativo ? "marcado-nao" : ""}">
+    <div class="botoes-voto" style="grid-template-columns:1fr">
+      <button type="button" class="botao-voto nao botao-rejeitar-escolha ${ativo ? "ativo" : ""}" aria-pressed="${ativo}">
+        ${ativo ? "✓ " : ""}NÃO para todos os nomes</button>
+    </div>
+  </li>`;
+}
+
+function cartaoBrancoEscolha(ativo, permiteRejeitar) {
   return `<li class="card candidato ${ativo ? "marcado-branco" : ""}">
     <div class="dados"><div style="min-width:0"><div class="nome">Voto em branco</div>
-      <div class="desc">Não escolher nenhum nome</div></div></div>
+      <div class="desc">${permiteRejeitar ? "Registrar voto em branco neste cargo" : "Não escolher nenhum nome"}</div></div></div>
     <div class="botoes-voto" style="grid-template-columns:1fr">
       <button type="button" class="botao-voto branco botao-branco-escolha ${ativo ? "ativo" : ""}" role="radio" aria-checked="${ativo}">
         ${ativo ? "✓ Em branco" : "Votar em branco"}</button>
@@ -363,8 +389,12 @@ const etiquetaResposta = (v) => v === true ? '<span class="etiqueta sim">SIM</sp
 function telaRevisao() {
   const blocos = estado.info.categories.map((cat, i) => {
     const lista = candidatosDa(cat.key);
-    const branco = cat.tipo === "escolha" && lista.every((c) => estado.respostas[c.id] === "branco");
-    const itens = cat.tipo === "escolha"
+    const escolha = escolhaUnica(cat, lista);
+    const branco = escolha && lista.every((c) => estado.respostas[c.id] === "branco");
+    const rejeitados = escolha && usaRegraPorCargo(cat) && lista.every((c) => estado.respostas[c.id] === false);
+    const itens = rejeitados
+      ? ['<li><span class="nome">NÃO para todos os nomes</span><span class="etiqueta nao">NÃO</span></li>']
+      : escolha
       ? (branco ? ['<li><span class="nome">Voto em branco</span><span class="etiqueta branco">BRANCO</span></li>']
         : lista.filter((c) => estado.respostas[c.id] === true).map((c) =>
           `<li>${avatar(c.photo_url, c.name, 40)}<span class="nome">${esc(c.name)}</span><span class="etiqueta sim">SEU VOTO</span></li>`))
