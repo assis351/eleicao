@@ -1018,27 +1018,34 @@ function imprimirCedula(fase, candidatos, configuracao) {
         : nomes.map((c) => `<div class="linha"><strong>${esc(c.name)}</strong><div>${["SIM", "NÃO", "BRANCO"].map(linha).join("")}</div></div>`).join("")}
     </section>`;
   }).join("");
+  const cedula = `<article class="cedula"><div class="conteudo-cedula">
+    <header><p>${esc(configuracao.church_name || "")}</p><h1>${esc(ELEICAO.nome)} · Etapa ${fase.n}</h1>
+    <p><strong>${esc(fase.label)}</strong> · Voto secreto. Deixe a cédula sem identificação.</p></header>
+    ${blocos}</div></article>`;
   const janela = window.open("", "_blank");
   if (!janela) return alert("Permita pop-ups para abrir a cédula.");
   janela.opener = null;
   janela.document.open();
   janela.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Cédula · Etapa ${fase.n}</title>
     <style>
-      @page{size:A4;margin:10mm}body{font:10pt system-ui;color:#111;margin:24px auto;width:190mm}
-      .cedula{box-sizing:border-box;padding:3mm 2mm;break-inside:avoid;border-bottom:1px dashed #666}.cedula:last-child{border-bottom:0}
-      h1{font-size:14pt;margin:2px 0}h2{font-size:11pt;margin:0}p{margin:2px 0 4px}
+      @page{size:A4;margin:10mm}body{font:8pt system-ui;color:#111;margin:24px auto;width:190mm}
+      #folha{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:68mm}
+      .cedula{box-sizing:border-box;padding:2mm;min-width:0;break-inside:avoid;border:1px dashed #777;overflow:hidden}
+      h1{font-size:10pt;margin:2px 0}h2{font-size:9pt;margin:0}p{margin:2px 0 4px}
       section{border-top:1px solid;padding:4px 0}.linha{break-inside:avoid;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;padding:3px 0;border-bottom:1px solid #ddd}
-      .opcao{display:inline-flex;align-items:center;gap:5px;margin-right:12px;white-space:nowrap}.quadrado{width:4mm;height:4mm;border:1px solid}
+      .opcao{display:inline-flex;align-items:center;gap:5px;margin-right:6px;white-space:nowrap}.quadrado{width:3mm;height:3mm;border:1px solid}
       @media print{body{margin:0;padding:0}button{display:none}h2{break-after:avoid}}
     </style><body><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button>
-    <main id="folha"><article class="cedula"><header><p>${esc(configuracao.church_name || "")}</p><h1>${esc(ELEICAO.nome)} · Etapa ${fase.n}</h1>
-    <p><strong>${esc(fase.label)}</strong> · Voto secreto. Deixe a cédula sem identificação.</p></header>
-    ${blocos}</article></main></body></html>`);
+    <main id="folha">${cedula.repeat(8)}</main></body></html>`);
   janela.document.close();
-  const folha = janela.document.getElementById("folha");
-  const original = folha.firstElementChild;
-  // Mantém uma pequena folga para as margens de impressão.
-  const altura = original.getBoundingClientRect().height;
-  const copias = Math.max(1, Math.min(4, Math.floor((275 * 96 / 25.4) / altura)));
-  for (let i = 1; i < copias; i++) folha.append(original.cloneNode(true));
+  const folhas = janela.document.querySelectorAll(".conteudo-cedula");
+  const altura = folhas[0].getBoundingClientRect().height;
+  const limite = 63 * 96 / 25.4;
+  if (altura > limite) {
+    const escala = limite / altura;
+    folhas.forEach((folha) => {
+      folha.style.transformOrigin = "top left";
+      folha.style.transform = `scale(${escala})`;
+    });
+  }
 }
