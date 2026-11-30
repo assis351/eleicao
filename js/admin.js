@@ -276,7 +276,7 @@ function desenharCandidatos(msg = "") {
 // ABA ELEITORES
 // ================================================================
 let eleitores = [];
-const filtroEleitores = { busca: "", situacao: "todos", mostrarDoc: false };
+const filtroEleitores = { busca: "", situacao: "todos" };
 
 let modoCodigoLigado = false, nomeIgreja = "";
 let controlePapel = null;
@@ -293,7 +293,7 @@ async function abaEleitores(msg = "") {
 const comCodigo = () => eleitores.filter((v) => !/^\d{11}$/.test(v.doc));
 
 function mascarar(doc) {
-  return /^\d{11}$/.test(doc) ? `***.${doc.slice(3, 6)}.${doc.slice(6, 9)}-**` : doc;
+  return /^\d{11}$/.test(doc) ? "Sem código" : doc;
 }
 
 function desenharEleitores(msg = "") {
@@ -331,14 +331,14 @@ function desenharEleitores(msg = "") {
       <form id="form-um" class="card pad">
         <div class="titulo-card">Adicionar eleitor</div>
         <div class="grupo"><input id="e-nome" class="campo" placeholder="Nome completo" required></div>
-        <div class="grupo"><input id="e-doc" class="campo" placeholder="CPF ou código" required></div>
+        <div class="grupo"><input id="e-doc" class="campo" placeholder="Código de eleitor" required></div>
         <button class="btn btn-verde largura-total mt">Adicionar</button>
       </form>
 
       <div class="card pad">
         <div class="titulo-card">Importar lista</div>
-        <p class="pequeno texto-suave" style="margin-top:0">Um eleitor por linha no formato <code>Nome;CPF</code>.
-          Pode colar duas colunas direto do Excel. Quem não tiver CPF: escreva só o nome e clique em “Gerar códigos”.</p>
+        <p class="pequeno texto-suave" style="margin-top:0">Um eleitor por linha no formato <code>Nome;Código</code>.
+          Pode colar duas colunas direto do Excel. Quem não tiver código: escreva só o nome e clique em “Gerar códigos”.</p>
         <textarea id="e-lote" class="campo" style="min-height:130px;font-family:ui-monospace,Consolas,monospace;font-size:14px"
           placeholder="Maria da Silva;123.456.789-00&#10;João Souza;987.654.321-00&#10;Ana Lima"></textarea>
         <div class="linha-botoes" style="margin-top:12px">
@@ -352,17 +352,16 @@ function desenharEleitores(msg = "") {
 
     <section class="card mt-g">
       <div class="filtros">
-        <input id="f-busca" class="campo" placeholder="Buscar nome ou CPF/código" value="${esc(filtroEleitores.busca)}">
+        <input id="f-busca" class="campo" placeholder="Buscar nome ou código" value="${esc(filtroEleitores.busca)}">
         <select id="f-sit" class="campo">
           <option value="todos">Todos</option>
           <option value="sim" ${filtroEleitores.situacao === "sim" ? "selected" : ""}>Já votaram</option>
           <option value="nao" ${filtroEleitores.situacao === "nao" ? "selected" : ""}>Ainda não votaram</option>
         </select>
-        <label class="pequeno"><input type="checkbox" id="f-doc" ${filtroEleitores.mostrarDoc ? "checked" : ""}> mostrar CPF completo</label>
         ${URL_PLANILHA ? `<a class="btn btn-verde btn-pequeno direita" href="${esc(URL_PLANILHA)}" target="_blank" rel="noopener">Abrir Planilha Google</a>` : ""}
       </div>
       <div class="tabela-wrap"><table class="tabela">
-        <thead><tr><th>Nome</th><th>CPF / Código</th><th>Situação</th><th></th></tr></thead>
+        <thead><tr><th>Nome</th><th>Código</th><th>Situação</th><th></th></tr></thead>
         <tbody id="e-corpo"></tbody>
       </table></div>
     </section>`;
@@ -385,7 +384,7 @@ function desenharEleitores(msg = "") {
     await cadastrar(lista);
   });
 
-  // gera um código de 6 caracteres para quem não tem CPF
+  // gera um código de 6 caracteres para quem não tem código
   $("#e-gerar").addEventListener("click", () => {
     const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem 0/O e 1/I para não confundir
     $("#e-lote").value = $("#e-lote").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
@@ -428,16 +427,17 @@ function desenharEleitores(msg = "") {
 
   $("#f-busca").addEventListener("input", (e) => { filtroEleitores.busca = e.target.value; desenharTabelaEleitores(); });
   $("#f-sit").addEventListener("change", (e) => { filtroEleitores.situacao = e.target.value; desenharTabelaEleitores(); });
-  $("#f-doc").addEventListener("change", (e) => { filtroEleitores.mostrarDoc = e.target.checked; desenharTabelaEleitores(); });
 }
 
 async function cadastrar(lista) {
+  if (lista.some((v) => /^\d{11}$/.test(String(v.doc).replace(/[.\-\s]/g, ""))))
+    return abaEleitores("Informe códigos de eleitor, como A7KD4X.");
   const { ok, status, dados } = await chamar("voters_add", { voters: lista });
   if (sessaoExpirou(status)) return;
   if (!ok) return abaEleitores(dados.error || "Erro ao cadastrar.");
   let m = `${dados.inserted} cadastrado(s).`;
   if (dados.skipped) m += ` ${dados.skipped} já existia(m).`;
-  if (dados.invalid) m += ` ${dados.invalid} linha(s) sem nome ou CPF/código.`;
+  if (dados.invalid) m += ` ${dados.invalid} linha(s) sem nome ou código.`;
   abaEleitores(m);
 }
 
@@ -451,7 +451,7 @@ function desenharTabelaEleitores() {
     ? `<tr><td colspan="4" class="vazio">Nenhum eleitor.</td></tr>`
     : lista.map((v) => `<tr>
         <td><strong>${esc(v.name)}</strong></td>
-        <td class="mono">${esc(filtroEleitores.mostrarDoc ? v.doc : mascarar(v.doc))}</td>
+        <td class="mono">${esc(mascarar(v.doc))}</td>
         <td>${controlePapel?.papel.reservas.includes(v.id) ? '<span class="etiqueta neutra">Reservado para papel</span>' : v.has_voted ? `<span class="etiqueta sim">Votou · ${dataHora(v.voted_at)}</span>` : `<span class="etiqueta neutra">Não votou</span>`}</td>
         <td style="text-align:right">${controlePapel?.identificado && !v.has_voted ? `<button class="link-btn verde pequeno" data-papel="${v.id}">${controlePapel.papel.reservas.includes(v.id) ? "Retirar reserva" : "Reservar para papel"}</button> ` : ""}
           <button class="link-btn vermelho pequeno" data-rem="${v.id}">remover</button></td>
@@ -548,19 +548,11 @@ function desenharConfig(msg = "") {
         <span><strong>Mostrar resultados ao público</strong><br>
           <span class="pequeno texto-suave">Desligado: só você vê, aqui no painel. Ligado: qualquer pessoa vê em <code>/resultados</code>.</span></span>
       </label>
-      <label style="display:flex;gap:12px;align-items:flex-start;cursor:pointer;margin-top:18px">
-        <input id="g-id" type="checkbox" style="width:22px;height:22px;margin-top:3px;accent-color:#e8792a" ${cfg.require_id ? "checked" : ""}>
-        <span><strong>Pedir nome e CPF antes de votar</strong><br>
-          <span class="pequeno texto-suave">Desligado: o membro vai direto para a cédula (só bloqueia um 2º voto no mesmo aparelho).
-          Ligado: só vota quem está na lista de Eleitores, uma única vez.</span></span>
-      </label>
-      <label style="display:flex;gap:12px;align-items:flex-start;cursor:pointer;margin-top:18px">
-        <input id="g-cod" type="checkbox" style="width:22px;height:22px;margin-top:3px;accent-color:#e8792a" ${cfg.usar_codigo ? "checked" : ""}>
-        <span><strong>Votar com código de votação</strong><br>
-          <span class="pequeno texto-suave">Cada membro recebe um código (cartão impresso ou WhatsApp) e digita só o código —
-          sem nome nem CPF. Cada código vale <strong>um voto por etapa</strong>, em qualquer celular. Gere os códigos na aba
-          <strong>Eleitores</strong>. Ligado, substitui o "Pedir nome e CPF".</span></span>
-      </label>
+      <div class="card pad mt-g">
+        <strong>Votação por código</strong>
+        <p class="pequeno texto-suave">Cada código vale um voto por etapa. Gere os cartões na aba Eleitores.</p>
+        ${cfg.usar_codigo ? '<span class="etiqueta eleito">Código ativo</span>' : '<p>Para ativar o acesso por código nesta eleição, clique em Salvar configurações.</p>'}
+      </div>
       <div class="zona-perigo mt-g">
         <strong>Zerar votação</strong>
         <p class="pequeno" style="margin:4px 0 12px">Apaga todos os votos. Use para limpar os testes antes da eleição real.</p>
@@ -594,8 +586,8 @@ function desenharConfig(msg = "") {
     cfg.start_at = paraISO($("#g-ini").value);
     cfg.end_at = paraISO($("#g-fim").value);
     cfg.results_public = $("#g-pub").checked;
-    cfg.require_id = $("#g-id").checked;
-    cfg.usar_codigo = $("#g-cod").checked;
+    cfg.require_id = true;
+    cfg.usar_codigo = true;
     cfg.telao_mensagens = $("#g-msg").value;
   };
 

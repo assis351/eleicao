@@ -110,7 +110,7 @@ function desenhar() {
   $('[data-modo="tutorial"]').disabled = d.faseAberta;
   const tutorial = !d.faseAberta && (modo === "tutorial" || modo === "mensagem" || votos === 0);
   if (tutorial || modo === "mensagem" || entreEtapas) {
-    const assin = ["mensagem", tutorial, d.requireId, d.settings?.usar_codigo, mostrarQR, d.fase, d.faseAberta, votos > 0, d.settings?.telao_mensagens || ""].join("|");
+    const assin = ["mensagem", tutorial, mostrarQR, d.fase, d.faseAberta, votos > 0, d.settings?.telao_mensagens || ""].join("|");
     if (assin === desenhado) return;
     desenhado = assin;
     return desenharMensagem(d, votos, tutorial);
@@ -306,12 +306,9 @@ function htmlMensagem(m) {
 
 function desenharMensagem(d, votos, tutorial) {
   pararMensagens();
-  const acesso = d.settings?.usar_codigo ? "Digite o código recebido da mesa e continue."
-    : d.requireId ? "Informe seu nome e seu CPF ou código de eleitor."
-    : "Aguarde a abertura e toque em Votar.";
   const lista = tutorial ? [
     { texto: "1. Abra a câmera do celular e aponte para o QR Code.", ref: "" },
-    { texto: "2. Abra o link. " + acesso, ref: "", tela: d.settings?.usar_codigo ? "codigo" : d.requireId ? "identificacao" : "cedula" },
+    { texto: "2. Abra o link, digite o código recebido da mesa e toque em Continuar.", ref: "", tela: "codigo" },
     { texto: "3. Marque sua opção em cada tela e avance.", ref: "", tela: "cedula" },
     { texto: "4. Revise suas escolhas e toque em Confirmar Voto.", ref: "", tela: "revisao" },
     { texto: "5. Aguarde a confirmação de que seu voto foi registrado.", ref: "", tela: "comprovante" },

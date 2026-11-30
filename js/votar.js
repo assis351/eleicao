@@ -18,7 +18,6 @@ const estado = {
   jaVotou: false,
   enviando: false,
   comprovante: null,
-  modoCodigo: false,   // "votar com código": o membro digita o código do cartão
   autoConferir: false, // código veio do QR do cartão: confere sozinho
 };
 
@@ -41,7 +40,7 @@ const COMPROVANTE = () => N() + 2;
   guardarInfo(dados);
   if (guardada && JSON.stringify(guardada) === JSON.stringify(dados)) return; // nada mudou
   if (estado.enviando || (estado.info && estado.etapa === COMPROVANTE())) return;
-  Object.assign(estado, { etapa: 0, respostas: {}, erro: "", jaVotou: false, modoCodigo: false, autoConferir: false });
+  Object.assign(estado, { etapa: 0, respostas: {}, erro: "", jaVotou: false, autoConferir: false });
   aplicarInfo(dados);
 })();
 
@@ -51,36 +50,15 @@ function aplicarInfo(dados) {
   $("#selo").innerHTML = seloLogo(dados.logo_url, 42);
   $("#igreja").textContent = dados.church_name;
   $("#titulo").textContent = dados.fase ? `${dados.title} · ${dados.fase_label}` : dados.title;
-  if (dados.usar_codigo) {
-    // Com código: o próprio código controla 1 voto por etapa (o aparelho pode ser emprestado)
-    estado.modoCodigo = true;
-    const daUrl = new URLSearchParams(location.search).get("codigo");
-    if (daUrl) { guardarCodigo(daUrl); history.replaceState(null, "", location.pathname); }
-    estado.doc = lerCodigo();
-    estado.autoConferir = !!estado.doc;
-  } else if (!dados.require_id) {
-    // Sem identificação: vai direto para a cédula (e bloqueia 2º voto neste aparelho, por etapa)
-    if (dados.status === "open" && jaVotouNesteAparelho())
-      return aviso("Você já votou", `Este aparelho já registrou um voto nesta etapa (${dados.fase_label}). Obrigado!`,
-        dados.fase < (dados.fases || []).length);
-    estado.etapa = 1;
-  }
+  if (dados.status === "open" && !dados.usar_codigo)
+    return aviso("Votação temporariamente indisponível", "A mesa precisa ativar a votação por código no painel.");
+  const daUrl = new URLSearchParams(location.search).get("codigo");
+  if (daUrl) { guardarCodigo(daUrl); history.replaceState(null, "", location.pathname); }
+  estado.doc = lerCodigo();
+  estado.autoConferir = !!estado.doc;
   desenhar();
 }
 
-// cada etapa tem a sua "marca" de já votou (a 1ª mantém a chave antiga)
-function chaveAparelho() {
-  // cada votação (Assembleia / EBD) tem as suas marcas; a Assembleia mantém as chaves antigas
-  const el = estado.info.eleicao_id && estado.info.eleicao_id !== "assembleia" ? estado.info.eleicao_id + "_" : "";
-  const base = "votou_" + el + estado.info.title;
-  return estado.info.fase > 1 ? `${base}_etapa${estado.info.fase}` : base;
-}
-function jaVotouNesteAparelho() {
-  try { return !!localStorage.getItem(chaveAparelho()); } catch { return false; }
-}
-function marcarAparelho() {
-  try { localStorage.setItem(chaveAparelho(), new Date().toISOString()); } catch { /* sem armazenamento */ }
-}
 // o código fica guardado neste aparelho para as próximas etapas
 function guardarCodigo(c) { try { localStorage.setItem("codigo_votacao", String(c).trim().toUpperCase()); } catch { /* ok */ } }
 function lerCodigo() { try { return localStorage.getItem("codigo_votacao") || ""; } catch { return ""; } }
@@ -118,7 +96,7 @@ function desenhar() {
     if (info.status === "paused") return aviso("Aguarde a próxima etapa",
       "A votação desta etapa está encerrada. Assim que a próxima for aberta, esta tela avisa você.", true);
   }
-  if (etapa === 0) return telaIdentificacao();
+  if (etapa === 0) return telaCodigo();
   if (etapa >= 1 && etapa <= N()) return telaCedula(info.categories[etapa - 1]);
   if (etapa === REVISAO()) return telaRevisao();
   if (etapa === COMPROVANTE()) return telaComprovante();
@@ -169,7 +147,12 @@ function telaCodigo() {
     </form>`;
 
   const conferir = async () => {
-    estado.erro = ""; estado.jaVotou = false; estado.enviando = true;
+    estado.erro = ""; estado.jaVotou = false;
+    if (/^\d{11}$/.test(estado.doc.replace(/[.\-\s]/g, ""))) {
+      estado.erro = "Digite o código que recebeu da mesa.";
+      return desenhar();
+    }
+    estado.enviando = true;
     desenhar();
     const { ok, dados } = await chamarComFila("check", { doc: estado.doc }, { limiteMs: 120000 });
     estado.enviando = false;
@@ -191,47 +174,6 @@ function telaCodigo() {
     desenhar(); $("#doc").focus();
   });
   if (estado.autoConferir) { estado.autoConferir = false; conferir(); }
-}
-
-function telaIdentificacao() {
-  if (estado.modoCodigo) return telaCodigo();
-  const erroHtml = estado.erro
-    ? `<div class="alerta ${estado.jaVotou ? "aviso" : "erro"}" role="alert">
-         ${estado.jaVotou ? '<strong class="grande">Você já votou</strong>' : ""}${esc(estado.erro)}</div>`
-    : "";
-  app.innerHTML = `
-    <form id="form-id" class="card pad">
-      <h2 class="titulo-etapa">Identificação</h2>
-      <p class="texto-suave pequeno">Informe seus dados para confirmar que você está na lista de membros votantes.</p>
-      <div class="grupo mt-g">
-        <label class="rotulo" for="nome">Nome completo</label>
-        <input id="nome" class="campo" autocomplete="name" placeholder="Ex: Maria da Silva" required value="${esc(estado.nome)}">
-      </div>
-      <div class="grupo">
-        <label class="rotulo" for="doc">CPF ou código de eleitor</label>
-        <input id="doc" class="campo" autocomplete="off" placeholder="000.000.000-00 ou código" required value="${esc(estado.doc)}">
-      </div>
-      ${erroHtml}
-      <button class="btn btn-verde largura-total mt-g" ${estado.enviando ? "disabled" : ""}>
-        ${estado.enviando ? "Verificando…" : "Continuar"}</button>
-    </form>`;
-
-  $("#form-id").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    estado.nome = $("#nome").value.trim();
-    estado.doc = $("#doc").value.trim();
-    estado.erro = ""; estado.jaVotou = false; estado.enviando = true;
-    desenhar();
-    const { ok, dados } = await chamarComFila("check", { name: estado.nome, doc: estado.doc }, { limiteMs: 120000 });
-    estado.enviando = false;
-    if (!ok) {
-      estado.erro = dados.error || "Erro inesperado.";
-      estado.jaVotou = !!dados.alreadyVoted;
-      return desenhar();
-    }
-    estado.primeiroNome = dados.firstName;
-    irPara(1);
-  });
 }
 
 // ---------- cédula de uma categoria ----------
@@ -319,8 +261,7 @@ function telaCedula(cat) {
     })
   );
   $("#voltar").addEventListener("click", () => {
-    if (estado.etapa === 1 && !estado.info.require_id) location.href = "index.html";
-    else irPara(estado.etapa - 1);
+    irPara(estado.etapa - 1);
   });
   $("#avancar").addEventListener("click", () => irPara(estado.etapa + 1));
 }
@@ -442,7 +383,6 @@ async function confirmar() {
     return desenhar();
   }
   estado.comprovante = { protocolo: dados.protocol || "confirmado", em: dados.at || new Date().toISOString() };
-  marcarAparelho();
   irPara(COMPROVANTE());
 }
 
