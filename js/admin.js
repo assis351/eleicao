@@ -947,7 +947,7 @@ function imprimirCartoes() {
 
 function formularioPapel() {
   if (!controlePapel) return "";
-  const { papel, categorias, aberta, identificado, fase } = controlePapel;
+  const { papel, categorias, identificado, fase } = controlePapel;
   const campo = (cat, label, valor) => `<label class="grupo">${esc(label)}
     <input class="campo" type="number" min="0" max="${papel.reservas.length}" value="${valor || 0}" required data-contagem="${esc(cat.key)}">
   </label>`;
@@ -965,7 +965,6 @@ function formularioPapel() {
     return `<fieldset class="card pad mt-g"><legend>${esc(cat.label)}</legend>${opcoes.join("")}</fieldset>`;
   }).join("");
   const aviso = !identificado ? "Ative a identificação ou os códigos de votação para reservar eleitores."
-    : aberta ? "Encerre a etapa antes de lançar a contagem da urna."
     : !categorias.length ? "Cadastre os candidatos desta etapa."
     : !papel.reservas.length ? "Reserve os eleitores na lista abaixo antes de lançar."
     : "";
@@ -976,7 +975,7 @@ function formularioPapel() {
     ${aviso ? `<p>${aviso}</p>` : `<form id="papel-form">
       <label class="grupo">Cédulas na urna <input id="papel-quantidade" class="campo" type="number" min="0" max="${papel.reservas.length}" value="${papel.quantidade}" required></label>
       ${campos}
-      <p class="pequeno texto-suave">Informe os totais de toda a urna. Salvar substitui a contagem em papel anterior.</p>
+      <p class="pequeno texto-suave">Informe o acumulado das cédulas já apuradas. Ao salvar, o telão soma esse total aos votos digitais. O novo lançamento substitui o anterior.</p>
       <button class="btn btn-verde" type="submit">Salvar apuração em papel</button>
     </form>`}
   </section>`;

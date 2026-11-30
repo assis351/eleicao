@@ -44,6 +44,7 @@ function modoAutomatico(d) {
   return !d.faseAberta && votosDaEtapa(d) > 0 ? "resultado" : "contador";
 }
 function mudarModo(novo) {
+  if (novo === "resultado" && dados?.faseAberta) return;
   // "Mostrar resultado" de novo, já no resultado: repete a revelação com suspense
   if (novo === "resultado" && modo === "resultado" && dados && !revelacao) marcarRevelado(dados, votosDaEtapa(dados), false);
   pararRevelacao();
@@ -99,6 +100,8 @@ function desenhar() {
   $("#b-qr").classList.toggle("ativo", mostrarQR);
   $("#b-susp").classList.toggle("ativo", suspense);
 
+  $('[data-modo="resultado"]').disabled = d.faseAberta;
+  if (d.faseAberta && modo === "resultado") modo = "contador";
   const votos = votosDaEtapa(d);
   if (modo !== "resultado") pararRevelacao();
 
