@@ -112,7 +112,17 @@ function desenhar() {
   const entreEtapas = modo === "contador" && !d.faseAberta && votos === 0;
   $('[data-modo="tutorial"]').disabled = d.faseAberta;
   const tutorial = !d.faseAberta && (modo === "tutorial" || modo === "mensagem" || entreEtapas);
-  if (tutorial || modo === "mensagem" || entreEtapas) {
+  if (modo === "agenda" || entreEtapas) {
+    pararMensagens();
+    const fases = d.fases || [];
+    const assinatura = JSON.stringify(["agenda", fases.map((f) => [f.n, f.label]), d.fase, d.faseAberta, votos > 0]);
+    if (desenhado !== assinatura) {
+      desenhado = assinatura;
+      desenharAgenda(d, fases, votos);
+    }
+    return;
+  }
+  if (tutorial || modo === "mensagem") {
     const assin = ["mensagem", tutorial, mostrarQR, d.fase, d.faseAberta, votos > 0, d.settings?.telao_mensagens || ""].join("|");
     if (assin === desenhado) return;
     desenhado = assin;
@@ -310,6 +320,20 @@ function htmlMensagem(m) {
     ? `<span class="t-msg-aspas" aria-hidden="true">“</span>
        <div class="t-msg-texto${longo}">${texto}</div><div class="t-msg-ref">${esc(m.ref)}</div>`
     : `<div class="t-msg-texto aviso${longo}">${texto}</div>`;
+}
+
+function desenharAgenda(d, fases, votos) {
+  const proxima = Number(d.fase) + (!d.faseAberta && votos > 0 ? 1 : 0);
+  const linhas = fases.map((f) => {
+    const n = Number(f.n);
+    let situacao = "Aguardando";
+    if (n < Number(d.fase) || (n === Number(d.fase) && !d.faseAberta && votos > 0)) situacao = "Concluída";
+    else if (n === Number(d.fase) && d.faseAberta) situacao = "Em votação";
+    else if (n === proxima || (d.faseAberta && n === Number(d.fase) + 1)) situacao = "A seguir";
+    return `<li><span class="agenda-num">${n}</span><strong>${esc(f.label)}</strong>
+      <span class="agenda-status ${situacao === "Em votação" || situacao === "A seguir" ? "destaque" : ""}">${situacao}</span></li>`;
+  }).join("");
+  palco.innerHTML = `<section class="t-agenda"><h2>Agenda da assembleia</h2><ol>${linhas}</ol></section>`;
 }
 
 function desenharMensagem(d, votos, tutorial) {

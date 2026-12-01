@@ -1013,15 +1013,15 @@ function imprimirCartoes() {
   const cartoes = lista.map((v) => {
     const nome = /^Código \d+$/.test(v.name) ? "" : v.name;
     return `<div class="cartao">
-      <div class="txt">
-        <div class="ig">${esc(igreja)}</div>
-        <div class="rot">Código de votação</div>
-        <div class="cod">${esc(v.doc)}</div>
-        ${nome ? `<div class="nome">${esc(nome)}</div>` : ""}
-        <div class="inst">Aponte a câmera para o QR Code<br>ou acesse <b>${esc(site)}</b> e digite o código.<br>
-          Vale <b>1 voto em cada etapa</b>. Não empreste.</div>
+      <div class="ig">${esc(igreja)}</div>
+      <div class="rot">Código de votação</div>
+      <div class="cod" style="font-size:${Math.min(33, 350 / Math.max(1, String(v.doc).length))}pt">${esc(v.doc)}</div>
+      ${nome ? `<div class="nome">${esc(nome)}</div>` : ""}
+      <div class="acesso">
+        <div class="qr">${svgQR(base, "#000")}</div>
+        <div class="inst"><strong>Guarde este cartão para as próximas etapas.</strong>
+          Leia o QR Code ou acesse <b>${esc(site)}</b>. Informe seu nome e o código. Não empreste o cartão.</div>
       </div>
-      <div class="qr">${svgQR(base, "#000")}</div>
     </div>`;
   }).join("");
   janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Cartões de votação</title>
@@ -1032,14 +1032,15 @@ function imprimirCartoes() {
       .barra { padding: 12px; background: #22341a; color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
       .barra button { font: inherit; font-weight: 700; border: 0; border-radius: 8px; padding: 8px 16px; background: #e8792a; color: #fff; cursor: pointer; }
       .grade { display: grid; grid-template-columns: 1fr 1fr; }
-      .cartao { height: 55mm; border: 1px dashed #999; padding: 4mm 5mm; display: flex; gap: 4mm; align-items: center; break-inside: avoid; }
-      .txt { flex: 1; min-width: 0; }
-      .ig { font-size: 8pt; text-transform: uppercase; letter-spacing: .08em; color: #555; }
-      .rot { font-size: 9pt; font-weight: 700; margin-top: 2mm; color: #6f901b; text-transform: uppercase; }
-      .cod { font-family: "Courier New", monospace; font-size: 22pt; font-weight: 700; letter-spacing: .12em; margin: 1mm 0; }
-      .nome { font-size: 9pt; font-weight: 700; }
-      .inst { font-size: 7.5pt; line-height: 1.35; color: #333; margin-top: 1.5mm; }
-      .qr { width: 32mm; height: 32mm; flex: none; }
+      .cartao { min-height: 55mm; border: 1px dashed #777; padding: 2mm 3mm; break-inside: avoid; overflow-wrap:anywhere; }
+      .ig { font-size: 8pt; color:#333; }
+      .rot { font-size: 9pt; font-weight:bold; }
+      .cod { color:#000; font-family: Consolas, "DejaVu Sans Mono", Menlo, monospace; font-variant-numeric: slashed-zero tabular-nums; letter-spacing:.04em; font-weight:bold; line-height:1.1; }
+      .nome { font-size: 9pt; font-weight:bold; }
+      .acesso { display:flex; align-items:center; gap:3mm; margin-top:1mm; }
+      .qr { width:25mm; height:25mm; flex:none; }
+      .inst { font-size: 8pt; line-height:1.15; }
+      .inst strong { display:block; font-size:10pt; margin-bottom:1mm; }
       .qr svg { width: 100%; height: 100%; display: block; }
       @media print { .barra { display: none; } }
     </style></head><body>

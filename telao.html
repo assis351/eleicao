@@ -134,6 +134,13 @@
     #t-cheia-aviso { flex-basis: 100%; text-align: center; font-size: 14px; }
     .t-controles kbd { font: inherit; font-size: 11px; opacity: .6; margin-left: 4px; }
     @media (max-aspect-ratio: 1/1) { .t-contador { grid-template-columns: 1fr; text-align: center; } .t-qr { width: min(60vw, 40vh); } }
+    .t-agenda {width:min(100%,1200px);margin:auto;max-height:100%;overflow:auto}
+    .t-agenda h2 {font-size:clamp(26px,5.5vh,68px);margin:0 0 2vh}
+    .t-agenda ol {list-style:none;padding:0;margin:0}
+    .t-agenda li {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2vw;padding:1.5vh 1vw;border-top:1px solid #60725b;font-size:clamp(17px,3.5vh,44px)}
+    .agenda-num {color:#f5cc96;font-variant-numeric:tabular-nums}
+    .agenda-status {font-size:.72em;color:#d2dfcd}
+    .agenda-status.destaque {font-weight:800;color:#dfffac}
   </style>
   <link rel="stylesheet" href="css/telao-resultados.css?v=1">
 </head>
@@ -159,6 +166,7 @@
     <button data-modo="resultado" class="principal" title="Tecla R">Mostrar resultado<kbd>R</kbd></button>
     <button data-modo="resumo" title="Tecla T">Todos os eleitos<kbd>T</kbd></button>
     <button data-modo="mensagem" title="Tecla M">Mensagem<kbd>M</kbd></button>
+    <button data-modo="agenda">Agenda</button>
     <button data-modo="tutorial">Como votar</button>
     <button id="b-susp" title="Tecla S: revelar os eleitos um por um">Suspense<kbd>S</kbd></button>
     <button id="b-qr" title="Tecla Q">QR Code<kbd>Q</kbd></button>
@@ -170,6 +178,6 @@
   <script src="js/comum.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="js/canal-telao.js"></script>
-  <script src="js/telao.js?v=16"></script>
+  <script src="js/telao.js?v=17"></script>
 </body>
 </html>
