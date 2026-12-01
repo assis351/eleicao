@@ -832,7 +832,7 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
     const fase = FASES.find((f) => f.n === Number(b.dataset.imprimirCedula));
     imprimirCedula(fase, nomesDaFase(fase.n), s);
   }));
-  $("[data-previa]", caixa).forEach((botao) => botao.addEventListener("click", () => {
+  $$("[data-previa]", caixa).forEach((botao) => botao.addEventListener("click", () => {
     const fase = Number(botao.dataset.previa);
     const candidates = nomesDaFase(fase);
     const categories = CATEGORIAS.filter((cat) => cat.fase === fase && candidates.some((c) => c.category === cat.key))
@@ -856,7 +856,7 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
     dialogo.showModal();
   }));
   $("#b-telao").addEventListener("click", abrirTelao);
-  $("[data-telao]", caixa).forEach((botao) => {
+  $$("[data-telao]", caixa).forEach((botao) => {
     botao.disabled = !canalPainelTelao;
     botao.addEventListener("click", () => enviarComandoTelao(botao.dataset.telao));
   });
