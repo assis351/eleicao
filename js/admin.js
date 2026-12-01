@@ -1102,6 +1102,8 @@ async function salvarPapel(dadosPapel, botao) {
 }
 
 function imprimirCedula(fase, candidatos, configuracao) {
+  const diretoriaAssembleia = ELEICAO.id === "assembleia" && Number(fase.n) === 4;
+  const alturaCedulaMm = diretoriaAssembleia ? 137 : 68;
   const linha = (rotulo) => `<span class="opcao"><span class="quadrado"></span>${esc(rotulo)}</span>`;
   const blocos = CATEGORIAS.filter((cat) => cat.fase === fase.n).map((cat) => {
     const nomes = candidatos.filter((c) => c.category === cat.key);
@@ -1129,18 +1131,18 @@ function imprimirCedula(fase, candidatos, configuracao) {
   janela.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Cédula · Etapa ${fase.n}</title>
     <style>
       @page{size:A4;margin:10mm}body{font:8pt system-ui;color:#111;margin:24px auto;width:190mm}
-      #folha{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:68mm}
+      #folha{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:${alturaCedulaMm}mm}
       .cedula{box-sizing:border-box;padding:2mm;min-width:0;break-inside:avoid;border:1px dashed #777;overflow:hidden}
       h1{font-size:10pt;margin:2px 0}h2{font-size:9pt;margin:0}p{margin:2px 0 4px}
       section{border-top:1px solid;padding:4px 0}.linha{break-inside:avoid;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;padding:3px 0;border-bottom:1px solid #ddd}
       .opcao{display:inline-flex;align-items:center;gap:5px;margin-right:6px;white-space:nowrap}.quadrado{width:3mm;height:3mm;border:1px solid}
       @media print{body{margin:0;padding:0}button{display:none}h2{break-after:avoid}}
     </style><body><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button>
-    <main id="folha">${cedula.repeat(8)}</main></body></html>`);
+    <main id="folha">${cedula.repeat(diretoriaAssembleia ? 4 : 8)}</main></body></html>`);
   janela.document.close();
   const folhas = janela.document.querySelectorAll(".conteudo-cedula");
   const altura = folhas[0].getBoundingClientRect().height;
-  const limite = 63 * 96 / 25.4;
+  const limite = (alturaCedulaMm - 5) * 96 / 25.4;
   if (altura > limite) {
     const escala = limite / altura;
     folhas.forEach((folha) => {
