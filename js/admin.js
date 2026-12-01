@@ -776,6 +776,10 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
       </div>
       <div id="ritmo">${htmlRitmo(res, aberta, presentes, votosAgora)}</div>
     </div>`;
+  const etapaFinalEncerrada = !aberta && atual === FASES[FASES.length - 1].n && votosAgora > 0;
+  const eleitosCartao = res.categories.flatMap((cat) => cat.candidates
+    .filter((p) => p.status === "eleito" && !(cat.demais && p.cargo === cat.demais))
+    .map((p) => ({ nome: p.name, cargo: p.cargo || cat.singular || cat.label })));
   const eleitosLib = !!s.eleitos_publicos;
   const linkEleitos = new URL("eleitos.html", enderecoDoSite()).href;
 
@@ -825,6 +829,13 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
         <button class="btn btn-contorno" id="el-copiar">Copiar link</button>
       </div>
     </section>
+    ${etapaFinalEncerrada && eleitosCartao.length ? `<form id="cartao-eleitos" class="card pad" style="margin-bottom:20px">
+      <div class="titulo-card">Cartão dos eleitos</div>
+      <label class="rotulo" for="cartao-mandato">Mandato</label>
+      <input id="cartao-mandato" class="campo" placeholder="Ex.: 2027 ou 2027–2028" maxlength="60" required>
+      <button class="btn btn-verde mt" type="submit">Preparar imagem</button>
+      <div id="cartao-saida" class="mt" aria-live="polite"></div>
+    </form>` : ""}
     <div style="display:grid;gap:14px">${cartoes}</div>`;
 
   $$("[data-acao]", caixa).forEach((b) => b.addEventListener("click", () => acaoEtapa(b.dataset.acao, b)));
@@ -862,6 +873,18 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
   });
   if (!canalPainelTelao) $("#telao-status").textContent = "Use os controles na janela do telão.";
   $("#b-qrcode").addEventListener("click", abrirQRCode);
+  $("#cartao-eleitos")?.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const mandato = $("#cartao-mandato").value.trim();
+    if (!mandato) return $("#cartao-mandato").focus();
+    const saida = $("#cartao-saida");
+    saida.textContent = "Preparando imagem…";
+    const botao = evento.currentTarget.querySelector("button");
+    botao.disabled = true;
+    try { await prepararCartoes(saida, eleitosCartao, mandato, ELEICAO.nome); }
+    catch { saida.textContent = "Falha ao gerar a imagem. Tente novamente."; }
+    finally { botao.disabled = false; }
+  });
   $("#b-ata").addEventListener("click", abrirFormularioAta);
   $("#q-salvar").addEventListener("click", async (e) => {
     const n = Number($("#q-pres").value || 0);
