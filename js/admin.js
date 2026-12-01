@@ -737,6 +737,8 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
       ${estadoF !== "futura" ? `<p class="pequeno" style="margin:6px 0 0">${votos} voto(s) recebido(s)</p>` : ""}
       ${lista}${resultado}
       ${botaoPrevia(f.n)}
+      <label class="rotulo mt" for="quantidade-cedulas-${f.n}">Quantidade de cédulas</label>
+      <input class="campo" style="max-width:9em" type="number" min="1" step="1" required id="quantidade-cedulas-${f.n}" value="${cedulasPorFolha(f)}">
       <button class="btn btn-contorno btn-pequeno mt" data-imprimir-cedula="${f.n}" ${nomes.length ? "" : "disabled"}>Imprimir cédula · ${cedulasPorFolha(f)} por folha</button>
     </div>`;
   }).join("");
@@ -805,9 +807,11 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
       </div>
       <div class="grupo mt">
         <div class="rotulo">Controle da projeção</div>
+        <label><input type="checkbox" id="anuncio-privado" ${aguardaAnuncio(ELEICAO.id) ? "checked" : ""}> Conferir o resultado antes de projetar</label>
+        <p class="pequeno texto-suave">Com esta opção ativa, confira a apuração no painel e clique em Apresentar resultado para liberar o telão neste navegador.</p>
         <div class="linha-botoes" role="group" aria-label="Controle da projeção">
           <button type="button" class="btn btn-contorno btn-pequeno" data-telao="qr">Mostrar QR Code</button>
-          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="resultado">Revelar resultado</button>
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="resultado">Apresentar resultado</button>
           <button type="button" class="btn btn-contorno btn-pequeno" data-telao="avancar">Avançar revelação</button>
           <button type="button" class="btn btn-contorno btn-pequeno" data-telao="automatico">Voltar ao automático</button>
         </div>
@@ -841,7 +845,9 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
   $$("[data-acao]", caixa).forEach((b) => b.addEventListener("click", () => acaoEtapa(b.dataset.acao, b)));
   $$("[data-imprimir-cedula]", caixa).forEach((b) => b.addEventListener("click", () => {
     const fase = FASES.find((f) => f.n === Number(b.dataset.imprimirCedula));
-    imprimirCedula(fase, nomesDaFase(fase.n), s);
+    const campo = document.getElementById("quantidade-cedulas-" + fase.n);
+    if (!campo.reportValidity()) return;
+    imprimirCedula(fase, nomesDaFase(fase.n), s, campo.valueAsNumber);
   }));
   $$("[data-previa]", caixa).forEach((botao) => botao.addEventListener("click", () => {
     const fase = Number(botao.dataset.previa);
@@ -866,6 +872,10 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
     dialogo.onclose = () => dialogo.remove();
     dialogo.showModal();
   }));
+  $("#anuncio-privado").addEventListener("change", (evento) => {
+    try { localStorage.setItem(chaveAnuncio(ELEICAO.id), evento.target.checked ? "1" : "0"); }
+    catch { evento.target.checked = false; alert("O navegador precisa permitir armazenamento local para usar essa opção."); }
+  });
   $("#b-telao").addEventListener("click", abrirTelao);
   $$("[data-telao]", caixa).forEach((botao) => {
     botao.disabled = !canalPainelTelao;
@@ -1106,7 +1116,7 @@ function cedulasPorFolha(fase) {
   return ELEICAO?.id === "assembleia" || /diretoria/i.test(fase.label) ? 4 : 8;
 }
 
-function imprimirCedula(fase, candidatos, configuracao) {
+function imprimirCedula(fase, candidatos, configuracao, total) {
   const quantidade = cedulasPorFolha(fase);
   const alturaCedulaMm = quantidade === 4 ? 137 : 68;
   const linha = (rotulo) => `<span class="opcao"><span class="quadrado"></span>${esc(rotulo)}</span>`;
@@ -1129,6 +1139,9 @@ function imprimirCedula(fase, candidatos, configuracao) {
     <header><p>${esc(configuracao.church_name || "")}</p><h1>${esc(ELEICAO.nome)} · Etapa ${fase.n}</h1>
     <p><strong>${esc(fase.label)}</strong> · Voto secreto. Deixe a cédula sem identificação.</p></header>
     ${blocos}</div></article>`;
+  const paginas = Math.ceil(total / quantidade);
+  const folhasHtml = Array.from({ length: paginas }, (_, i) =>
+    `<div class="folha">${cedula.repeat(Math.min(quantidade, total - i * quantidade))}</div>`).join("");
   const janela = window.open("", "_blank");
   if (!janela) return alert("Permita pop-ups para abrir a cédula.");
   janela.opener = null;
@@ -1136,14 +1149,14 @@ function imprimirCedula(fase, candidatos, configuracao) {
   janela.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Cédula · Etapa ${fase.n}</title>
     <style>
       @page{size:A4;margin:10mm}body{font:8pt system-ui;color:#111;margin:24px auto;width:190mm}
-      #folha{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:${alturaCedulaMm}mm}
+      .folha + .folha{break-before:page}.folha{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:${alturaCedulaMm}mm}
       .cedula{box-sizing:border-box;padding:2mm;min-width:0;break-inside:avoid;border:1px dashed #777;overflow:hidden}
       h1{font-size:10pt;margin:2px 0}h2{font-size:9pt;margin:0}p{margin:2px 0 4px}
       section{border-top:1px solid;padding:4px 0}.linha{break-inside:avoid;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;padding:3px 0;border-bottom:1px solid #ddd}
       .opcao{display:inline-flex;align-items:center;gap:5px;margin-right:6px;white-space:nowrap}.quadrado{width:3mm;height:3mm;border:1px solid}
       @media print{body{margin:0;padding:0}button{display:none}h2{break-after:avoid}}
-    </style><body><button type="button" onclick="window.print()">Imprimir / Salvar PDF · ${quantidade} cédulas por folha A4</button>
-    <main id="folha">${cedula.repeat(quantidade)}</main></body></html>`);
+    </style><body><button type="button" onclick="window.print()">Imprimir / Salvar PDF · ${total} cédula(s) · ${paginas} folha(s) A4</button>
+    <main>${folhasHtml}</main></body></html>`);
   janela.document.close();
   const folhas = janela.document.querySelectorAll(".conteudo-cedula");
   const altura = folhas[0].getBoundingClientRect().height;

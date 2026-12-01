@@ -32,7 +32,8 @@ function lerPref(chave, padrao) { try { return localStorage.getItem(chave) ?? pa
 function gravarPref(chave, valor) { try { localStorage.setItem(chave, valor); } catch { /* sem armazenamento */ } }
 
 // o modo escolhido vale enquanto a etapa não muda de situação (aberta/encerrada/próxima etapa)
-const chaveEtapa = (d) => `${d.fase}|${d.faseAberta ? 1 : 0}`;
+let anuncioLiberado = "";
+const chaveEtapa = (d) => `${d.eleicao?.id || "assembleia"}|${d.fase}|${d.faseAberta ? 1 : 0}`;
 function lerModo() {
   try { const m = JSON.parse(sessionStorage.getItem("telao_modo") || "{}"); modo = m.modo || "contador"; chaveDoModo = m.chave || ""; }
   catch { modo = "contador"; }
@@ -68,6 +69,7 @@ async function buscar() {
   dados = d;
   // a mesa abriu, encerrou ou passou de etapa: o telão troca de tela sozinho
   if (chaveEtapa(d) !== chaveDoModo) {
+    anuncioLiberado = "";
     pararRevelacao();
     modo = modoAutomatico(d);
     chaveDoModo = chaveEtapa(d);
@@ -106,6 +108,15 @@ function desenhar() {
   $('[data-modo="resultado"]').disabled = d.faseAberta;
   if (d.faseAberta && modo === "resultado") modo = "contador";
   const votos = votosDaEtapa(d);
+  const privado = aguardaAnuncio(d.eleicao?.id || "assembleia");
+  if (privado && d.faseAberta && modo === "resumo") modo = "contador";
+  if (privado && !d.faseAberta && votos > 0 && anuncioLiberado !== chaveEtapa(d)) {
+    pararRevelacao();
+    pararMensagens();
+    if (desenhado !== "espera-anuncio") palco.innerHTML = '<div class="t-centro"><h2>Aguardando anúncio da mesa</h2></div>';
+    desenhado = "espera-anuncio";
+    return;
+  }
   if (modo !== "resultado") pararRevelacao();
 
   // entre etapas (etapa ainda não aberta e sem votos) o telão mostra as mensagens sozinho
@@ -633,6 +644,7 @@ function executarComandoTelao(acao) {
   if (acao === "resultado") {
     if (dados.faseAberta) return "Encerre a etapa antes de revelar o resultado.";
     const votos = votosDaEtapa(dados);
+    if (votos) anuncioLiberado = chaveEtapa(dados);
     mudarModo("resultado", { manual: true });
     if (!votos) return "Nenhum voto registrado nesta etapa.";
     return "Revelação iniciada. Use Avançar revelação para trocar de tela.";
@@ -648,6 +660,13 @@ function executarComandoTelao(acao) {
   }
 }
 
+window.addEventListener("storage", (evento) => {
+  if (dados && evento.key === chaveAnuncio(dados.eleicao?.id || "assembleia")) {
+    anuncioLiberado = "";
+    desenhado = "";
+    desenhar();
+  }
+});
 const canalProjecao = abrirCanalTelao();
 if (canalProjecao) canalProjecao.onmessage = ({ data }) => {
   if (data?.tipo !== "comando" || typeof data.id !== "string") return;
