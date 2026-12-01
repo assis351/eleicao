@@ -46,6 +46,7 @@ function modoAutomatico(d) {
   return !d.faseAberta && votosDaEtapa(d) > 0 ? "resultado" : "contador";
 }
 function mudarModo(novo, { manual = false, repetir = true } = {}) {
+  if (dados?.proposta?.aberta) return;
   if ((novo === "resultado" && dados?.faseAberta) || (novo === "tutorial" && dados?.faseAberta)) return;
   // "Mostrar resultado" de novo, já no resultado: repete a revelação com suspense
   if (repetir && novo === "resultado" && modo === "resultado" && dados && !revelacao) marcarRevelado(dados, votosDaEtapa(dados), false);
@@ -107,6 +108,16 @@ function desenhar() {
 
   $('[data-modo="resultado"]').disabled = d.faseAberta;
   if (d.faseAberta && modo === "resultado") modo = "contador";
+  if (d.proposta?.aberta) {
+    pararMensagens(); pararRevelacao();
+    $("#etapa-n").textContent = "Assembleia Geral"; $("#etapa-l").textContent = "Proposta aberta";
+    const assinatura = "proposta:" + d.proposta.id;
+    if (desenhado !== assinatura) {
+      apresentarResultado("Proposta em votação", "", `<div class="t-col" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(22px,4vh,48px)">${esc(d.proposta.texto)}</div>`, "Aprovo · Não aprovo · Abstenção");
+      desenhado = assinatura;
+    }
+    return;
+  }
   const votos = votosDaEtapa(d);
   const privado = aguardaAnuncio(d.eleicao?.id || "assembleia");
   if (privado && d.faseAberta && modo === "resumo") modo = "contador";
@@ -636,6 +647,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 function executarComandoTelao(acao) {
+  if (dados?.proposta?.aberta) return "A proposta está em votação.";
   if (!dados) return "O telão ainda está aguardando os dados da votação.";
   if (acao === "qr") {
     mudarModo("qr");

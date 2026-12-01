@@ -48,6 +48,7 @@ async function verificarEtapa() {
   const { ok, dados } = await chamar("info");
   if (ok && typeof guardarInfo === "function") guardarInfo(dados); // a cédula já abre na hora
   const status = document.getElementById("vigia-status");
+  if (ok && dados.proposta?.aberta) return dispararAviso({ ...dados, fase_label: "Votação de proposta" });
   if (ok && dados.status === "open" && !aparelhoJaVotou(dados)) return dispararAviso(dados);
   if (status) {
     const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -75,7 +76,7 @@ function dispararAviso(info) {
     <div class="aviso-etapa-caixa">
       <div class="aviso-etapa-sino" aria-hidden="true">🔔</div>
       <h2>A votação está aberta!</h2>
-      <p>Etapa ${info.fase} de ${(info.fases || []).length || 5}<br><strong>${esc(info.fase_label)}</strong></p>
+      <p>${info.proposta?.aberta ? "Assembleia Geral" : `Etapa ${info.fase} de ${(info.fases || []).length || 5}`}<br><strong>${esc(info.fase_label)}</strong></p>
       <a class="btn btn-principal btn-grande largura-total" href="votar.html">Votar agora</a>
     </div>`;
   document.body.appendChild(fundo);

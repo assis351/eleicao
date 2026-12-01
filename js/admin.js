@@ -840,6 +840,13 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
       <button class="btn btn-verde mt" type="submit">Preparar imagem</button>
       <div id="cartao-saida" class="mt" aria-live="polite"></div>
     </form>` : ""}
+    ${Object.prototype.hasOwnProperty.call(res, "proposta") ? `<section class="card pad mt"><h2>Votação de propostas</h2>
+      ${res.proposta ? `<p style="white-space:pre-wrap">${esc(res.proposta.texto)}</p>${res.proposta.aberta
+        ? '<button class="btn btn-contorno" id="encerrar-proposta">Encerrar proposta</button>'
+        : `<p>Aprovo: ${res.proposta.totais[0]} · Não aprovo: ${res.proposta.totais[1]} · Abstenção: ${res.proposta.totais[2]}</p>`}` : ""}
+      ${!res.proposta?.aberta ? `<form id="abrir-proposta"><label for="texto-proposta">Texto completo da proposta</label><textarea class="campo" id="texto-proposta" required maxlength="4000"></textarea>
+        <button class="btn btn-verde" ${aberta ? "disabled" : ""}>Abrir votação da proposta</button>${aberta ? "<p>Encerre a etapa de cargos para abrir uma proposta.</p>" : ""}</form>` : ""}
+    </section>` : ""}
     <div style="display:grid;gap:14px">${cartoes}</div>`;
 
   $$("[data-acao]", caixa).forEach((b) => b.addEventListener("click", () => acaoEtapa(b.dataset.acao, b)));
@@ -875,6 +882,17 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
   $("#anuncio-privado").addEventListener("change", (evento) => {
     try { localStorage.setItem(chaveAnuncio(ELEICAO.id), evento.target.checked ? "1" : "0"); }
     catch { evento.target.checked = false; alert("O navegador precisa permitir armazenamento local para usar essa opção."); }
+  });
+  $("#abrir-proposta")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    e.currentTarget.querySelector("button").disabled = true;
+    const r = await chamar("proposta_abrir", {texto: $("#texto-proposta").value});
+    abaEtapas(r.ok ? "Proposta aberta." : r.dados.error, r.ok ? "info" : "erro");
+  });
+  $("#encerrar-proposta")?.addEventListener("click", async (e) => {
+    e.currentTarget.disabled = true;
+    const r = await chamar("proposta_encerrar", {id: res.proposta.id});
+    abaEtapas(r.ok ? "Proposta encerrada." : r.dados.error, r.ok ? "info" : "erro");
   });
   $("#b-telao").addEventListener("click", abrirTelao);
   $$("[data-telao]", caixa).forEach((botao) => {

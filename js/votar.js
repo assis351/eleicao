@@ -47,20 +47,42 @@ function mostrarPrevia(info) {
     history.replaceState(null, "", location.pathname + (busca ? "?" + busca : "") + location.hash);
   }
   const guardada = lerInfoGuardada(5 * 60000);
-  if (guardada) aplicarInfo(guardada);
+  if (guardada && !guardada.proposta?.aberta) aplicarInfo(guardada);
   const { ok, dados } = await chamarComFila("info", {}, { limiteMs: 60000 });
   if (!ok) {
     if (!guardada) aviso("Ops!", dados.error || "Não foi possível carregar. Verifique sua internet.");
     return;
   }
   guardarInfo(dados);
-  if (guardada && JSON.stringify(guardada) === JSON.stringify(dados)) return; // nada mudou
+  if (!dados.proposta?.aberta && guardada && JSON.stringify(guardada) === JSON.stringify(dados)) return; // nada mudou
   if (estado.enviando || (estado.info && estado.etapa === COMPROVANTE())) return;
   Object.assign(estado, { etapa: 0, nome: "", doc: "", primeiroNome: "", respostas: {}, erro: "", jaVotou: false });
   aplicarInfo(dados);
 })();
 
+function mostrarVotacaoProposta(p) {
+  $("#titulo").textContent = "Assembleia Geral · Proposta";
+  app.innerHTML = `<form id="voto-proposta" class="card pad"><h2>Votação de proposta</h2>
+    <p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.texto)}</p>
+    <label for="pn">Nome completo</label><input class="campo" id="pn" required autocomplete="off">
+    <label for="pc">Código do cartão</label><input class="campo" id="pc" required autocomplete="off">
+    <fieldset class="mt"><legend>Escolha uma opção</legend>
+    ${[["aprovo","Aprovo"],["nao","Não aprovo"],["abstencao","Abstenção"]].map(([valor,rotulo]) =>
+      `<label style="display:block;padding:10px"><input type="radio" required name="opcao" value="${valor}"> ${rotulo}</label>`).join("")}</fieldset>
+    <button class="btn btn-verde mt">Confirmar voto na proposta</button><p role="status"></p></form>`;
+  $("#voto-proposta").onsubmit = async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget, btn = form.querySelector("button");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const resp = await chamarComFila("proposta_votar", {id:p.id, name:$("#pn").value.trim(), doc:$("#pc").value.trim(), opcao:form.elements.opcao.value});
+    if (resp.ok) return aviso("Voto na proposta registrado", "Obrigado por participar da assembleia.");
+    form.querySelector('[role="status"]').textContent = resp.dados.error || "Falha ao registrar o voto.";
+    btn.disabled = false;
+  };
+}
 function aplicarInfo(dados) {
+  if (dados.proposta?.aberta) return mostrarVotacaoProposta(dados.proposta);
   // ordem aleatória dos nomes (cada aparelho vê uma ordem diferente; ninguém ganha por aparecer primeiro)
   estado.info = { ...dados, candidates: embaralhar(dados.candidates || []) };
   $("#selo").innerHTML = seloLogo(dados.logo_url, 42);

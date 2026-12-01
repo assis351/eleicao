@@ -324,9 +324,10 @@ function erro(msg, status, extra) {
 
 var ACOES_PUBLICAS = {
   info: acaoInfo, check: acaoConferir, vote: acaoVotar, results: acaoResultados, login: acaoLogin, me: acaoEu,
-  eleitos: acaoEleitos
+  proposta_votar: votarProposta, eleitos: acaoEleitos
 };
 var ACOES_ADMIN = {
+  proposta_abrir: abrirProposta, proposta_encerrar: encerrarProposta,
   candidates: acaoCandidatos, candidate_save: acaoSalvarCandidato, candidate_delete: acaoExcluirCandidato,
   voters: acaoEleitores, voters_add: acaoAdicionarEleitores, voter_delete: acaoExcluirEleitor,
   settings: acaoLerConfig, settings_save: acaoSalvarConfig, reset: acaoZerar, upload: acaoUpload,
@@ -345,6 +346,8 @@ function acaoTrocarEleicao(p, ss) {
   if (!ELEICOES[id]) return erro("Votação desconhecida.");
   if (id === ELEICAO.id) return { ok: true, eleicao: id };
   return comTrava(function () {
+    var proposta = ultimaProposta(ss);
+    if (proposta && proposta.aberta) return erro("Encerre a proposta antes de continuar.", 409);
     var atual = lerTudo(ss).settings;
     if (atual.fase_aberta && !p.forcar)
       return erro("A votação de " + ELEICAO.nome + " está ABERTA (etapa " + atual.fase + "). Encerre a etapa antes de trocar.", 409);
@@ -373,6 +376,7 @@ function tratar(d) {
     if (!ss.getSheetByName(ABA_CAND) || !ss.getSheetByName(ABA_ELE) || !ss.getSheetByName(ABA_CFG) || !ss.getSheetByName(ABA_RES)) garantirAbas(ss);
     if (d.action === "info") {
       var info = acaoInfo(d, ss);
+      if (ELEICAO.id === "assembleia") info.proposta = propostaPublica(ultimaProposta(ss), false);
       gravarCacheInfo(info);
       delete info._s;
       return info;
@@ -1062,6 +1066,7 @@ function acaoResultados(p, ss) {
   var admin = tokenValido(p.token);
   if (!d.settings.results_public && !admin) return { ok: true, hidden: true };
   var r = apurar(d);
+  if (admin && ELEICAO.id === "assembleia") r.proposta = propostaPublica(ultimaProposta(ss), true);
   if (admin) r.ritmo = lerRitmo(d.settings.fase);
   r.ok = true;
   return r;
@@ -1299,6 +1304,8 @@ function acaoEncerrarFase(p, ss) {
 
 function acaoAbrirFase(p, ss) {
   return comTrava(function () {
+    var proposta = ultimaProposta(ss);
+    if (proposta && proposta.aberta) return erro("Encerre a proposta antes de continuar.", 409);
     var d = lerTudo(ss), s = d.settings;
     var cats = categoriasDaFase(s.fase), aviso = "";
     var n = d.candidates.filter(function (c) { return cats.some(function (k) { return k.key === c.category; }); }).length;
