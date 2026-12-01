@@ -737,7 +737,7 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
       ${estadoF !== "futura" ? `<p class="pequeno" style="margin:6px 0 0">${votos} voto(s) recebido(s)</p>` : ""}
       ${lista}${resultado}
       ${botaoPrevia(f.n)}
-      <button class="btn btn-contorno btn-pequeno mt" data-imprimir-cedula="${f.n}" ${nomes.length ? "" : "disabled"}>Imprimir cédula</button>
+      <button class="btn btn-contorno btn-pequeno mt" data-imprimir-cedula="${f.n}" ${nomes.length ? "" : "disabled"}>Imprimir cédula · ${cedulasPorFolha(f)} por folha</button>
     </div>`;
   }).join("");
 
@@ -1101,9 +1101,14 @@ async function salvarPapel(dadosPapel, botao) {
   await abaEleitores("Votação em papel atualizada.");
 }
 
+function cedulasPorFolha(fase) {
+  if (Number(fase.n) !== 4 || ELEICAO?.id === "ebd") return 8;
+  return ELEICAO?.id === "assembleia" || /diretoria/i.test(fase.label) ? 4 : 8;
+}
+
 function imprimirCedula(fase, candidatos, configuracao) {
-  const diretoriaAssembleia = ELEICAO.id === "assembleia" && Number(fase.n) === 4;
-  const alturaCedulaMm = diretoriaAssembleia ? 137 : 68;
+  const quantidade = cedulasPorFolha(fase);
+  const alturaCedulaMm = quantidade === 4 ? 137 : 68;
   const linha = (rotulo) => `<span class="opcao"><span class="quadrado"></span>${esc(rotulo)}</span>`;
   const blocos = CATEGORIAS.filter((cat) => cat.fase === fase.n).map((cat) => {
     const nomes = candidatos.filter((c) => c.category === cat.key);
@@ -1137,8 +1142,8 @@ function imprimirCedula(fase, candidatos, configuracao) {
       section{border-top:1px solid;padding:4px 0}.linha{break-inside:avoid;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;padding:3px 0;border-bottom:1px solid #ddd}
       .opcao{display:inline-flex;align-items:center;gap:5px;margin-right:6px;white-space:nowrap}.quadrado{width:3mm;height:3mm;border:1px solid}
       @media print{body{margin:0;padding:0}button{display:none}h2{break-after:avoid}}
-    </style><body><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button>
-    <main id="folha">${cedula.repeat(diretoriaAssembleia ? 4 : 8)}</main></body></html>`);
+    </style><body><button type="button" onclick="window.print()">Imprimir / Salvar PDF · ${quantidade} cédulas por folha A4</button>
+    <main id="folha">${cedula.repeat(quantidade)}</main></body></html>`);
   janela.document.close();
   const folhas = janela.document.querySelectorAll(".conteudo-cedula");
   const altura = folhas[0].getBoundingClientRect().height;
