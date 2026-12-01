@@ -29,6 +29,17 @@
   </header>
 
   <!-- Todas as etapas são desenhadas aqui pelo arquivo votar.js -->
+  <div class="conteudo nao-imprimir" style="padding-bottom:0;margin-bottom:0">
+    <details id="ajuda-voto">
+      <summary class="btn btn-contorno" style="font-size:1.15em;cursor:pointer">Preciso de ajuda</summary>
+      <div class="card pad mt" aria-live="polite">
+        <strong id="ajuda-titulo"></strong>
+        <p id="ajuda-texto" style="font-size:1.15em;margin:.5em 0"></p>
+        <button type="button" id="ajuda-ir" class="btn btn-verde" hidden></button>
+      </div>
+    </details>
+  </div>
+  <style>.alvo-ajuda {outline:3px solid var(--laranja-500,#e8792a);outline-offset:3px} #ajuda-ir[hidden]{display:none}</style>
   <main class="conteudo" id="app">
     <p class="texto-suave" style="text-align:center;padding:48px 0">Carregando…</p>
   </main>
@@ -36,6 +47,7 @@
   <script src="js/config.js"></script>
   <script src="js/comum.js?v=3"></script>
   <script src="js/aviso-etapa.js?v=5"></script>
-  <script src="js/votar.js?v=9"></script>
+  <script src="js/votar.js?v=10"></script>
+  <script src="js/ajuda-voto.js"></script>
 </body>
 </html>

@@ -265,7 +265,7 @@ function telaCedula(cat) {
       const v = b.dataset.valor;
       estado.respostas[b.dataset.id] = v === "sim" ? true : v === "nao" ? false : "branco";
       redesenhar();
-      if (umSo) setTimeout(() => { if (estado.etapa === etapaAgora) irPara(etapaAgora + 1); }, 650);
+      if (umSo && !document.getElementById("ajuda-voto")?.open) setTimeout(() => { if (estado.etapa === etapaAgora) irPara(etapaAgora + 1); }, 650);
     })
   );
   $(".botao-rejeitar-escolha", app)?.addEventListener("click", () => {
