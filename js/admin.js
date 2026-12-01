@@ -797,6 +797,16 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
         <button class="btn btn-contorno" id="b-qrcode">QR Code do site</button>
         <button class="btn btn-contorno" id="b-ata">Gerar ata da assembleia</button>
       </div>
+      <div class="grupo mt">
+        <div class="rotulo">Controle da projeção</div>
+        <div class="linha-botoes" role="group" aria-label="Controle da projeção">
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="qr">Mostrar QR Code</button>
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="resultado">Revelar resultado</button>
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="avancar">Avançar revelação</button>
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="automatico">Voltar ao automático</button>
+        </div>
+        <p class="pequeno texto-suave" id="telao-status" role="status">Abra o telão neste navegador para usar os controles.</p>
+      </div>
       <p class="pequeno texto-suave" style="margin-bottom:0"><strong>Telão:</strong> abra a janela, mova para o projetor em modo Estender e pressione F para ativar a tela cheia. Use o painel no monitor principal. O telão mostra os votos
         chegando e o QR Code, e muda sozinho: ao encerrar a etapa mostra o resultado (com suspense) e, ao abrir a próxima, volta ao QR Code.
         <strong>Ata:</strong> gera o rascunho com os votos de todas as etapas, em Word ou PDF.</p>
@@ -821,6 +831,11 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
     imprimirCedula(fase, nomesDaFase(fase.n), s);
   }));
   $("#b-telao").addEventListener("click", abrirTelao);
+  $("[data-telao]", caixa).forEach((botao) => {
+    botao.disabled = !canalPainelTelao;
+    botao.addEventListener("click", () => enviarComandoTelao(botao.dataset.telao));
+  });
+  if (!canalPainelTelao) $("#telao-status").textContent = "Use os controles na janela do telão.";
   $("#b-qrcode").addEventListener("click", abrirQRCode);
   $("#b-ata").addEventListener("click", abrirFormularioAta);
   $("#q-salvar").addEventListener("click", async (e) => {
@@ -848,6 +863,31 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
 }
 
 // QR Code grande para mostrar na tela, imprimir ou mandar no grupo
+const canalPainelTelao = abrirCanalTelao();
+let comandoTelaoPendente;
+
+if (canalPainelTelao) canalPainelTelao.onmessage = ({ data }) => {
+  if (data?.tipo !== "resposta" || data.id !== comandoTelaoPendente?.id || typeof data.texto !== "string") return;
+  clearTimeout(comandoTelaoPendente.timer);
+  comandoTelaoPendente = null;
+  const status = $("#telao-status");
+  if (status) status.textContent = data.texto;
+};
+
+function enviarComandoTelao(acao) {
+  const status = $("#telao-status");
+  if (!canalPainelTelao || !status) return;
+  clearTimeout(comandoTelaoPendente?.timer);
+  const id = crypto.randomUUID();
+  status.textContent = "Aguardando o telão…";
+  comandoTelaoPendente = { id, timer: setTimeout(() => {
+    comandoTelaoPendente = null;
+    const atual = $("#telao-status");
+    if (atual) atual.textContent = "O telão não respondeu. Confira se ele está aberto neste navegador.";
+  }, 2500) };
+  canalPainelTelao.postMessage({ tipo: "comando", acao, id });
+}
+
 let janelaTelao;
 
 function abrirTelao(evento) {

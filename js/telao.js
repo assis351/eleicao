@@ -23,6 +23,7 @@ let desenhado = "";         // assinatura do que está na tela (evita piscar)
 let mostrarQR = lerPref("telao_qr", "1") === "1";
 let modo = "contador";      // contador | resultado | resumo | mensagem
 let suspense = lerPref("telao_suspense", "1") === "1";
+let revelacaoManual = false;
 let revelacao = null;       // revelação em andamento: { d, votos, passos, i, timer }
 let msgTimer = null, msgIdx = 0;
 let chaveDoModo = "";       // etapa + aberta/encerrada em que o modo atual foi definido
@@ -43,15 +44,16 @@ function gravarModo() {
 function modoAutomatico(d) {
   return !d.faseAberta && votosDaEtapa(d) > 0 ? "resultado" : "contador";
 }
-function mudarModo(novo) {
+function mudarModo(novo, { manual = false, repetir = true } = {}) {
   if ((novo === "resultado" && dados?.faseAberta) || (novo === "tutorial" && dados?.faseAberta)) return;
   // "Mostrar resultado" de novo, já no resultado: repete a revelação com suspense
-  if (novo === "resultado" && modo === "resultado" && dados && !revelacao) marcarRevelado(dados, votosDaEtapa(dados), false);
+  if (repetir && novo === "resultado" && modo === "resultado" && dados && !revelacao) marcarRevelado(dados, votosDaEtapa(dados), false);
   pararRevelacao();
   modo = novo;
   if (dados) chaveDoModo = chaveEtapa(dados);
   gravarModo();
   desenhado = "";
+  if (manual && dados && votosDaEtapa(dados)) return iniciarRevelacao(dados, votosDaEtapa(dados), true);
   desenhar();
 }
 
@@ -66,7 +68,7 @@ async function buscar() {
   dados = d;
   // a mesa abriu, encerrou ou passou de etapa: o telão troca de tela sozinho
   if (chaveEtapa(d) !== chaveDoModo) {
-    if (modo !== "resultado" || modoAutomatico(d) !== "resultado") pararRevelacao();
+    pararRevelacao();
     modo = modoAutomatico(d);
     chaveDoModo = chaveEtapa(d);
     gravarModo();
@@ -117,6 +119,8 @@ function desenhar() {
   }
   pararMensagens();
 
+  if (modo === "qr") return desenharQrDaProjecao();
+
   if (modo === "contador") {
     const assin = ["contador", d.fase, d.faseAberta, mostrarQR, d.settings?.presentes || 0].join("|");
     if (assin === desenhado) return atualizarNumero(votos);
@@ -129,6 +133,15 @@ function desenhar() {
   desenhado = assin;
   if (modo === "resultado" && precisaRevelar(d, votos)) return iniciarRevelacao(d, votos);
   modo === "resultado" ? desenharResultado(d) : desenharResumo(d);
+}
+
+function desenharQrDaProjecao() {
+  if (desenhado === "qr") return;
+  desenhado = "qr";
+  palco.innerHTML = `<section class="t-centro" aria-label="QR Code da votação">
+    <div class="t-qr"><div class="qr">${svgQR(endereco)}</div>
+      <strong>Aponte a câmera do celular</strong><span>${esc(endereco.replace(/^https?:\/\//, ""))}</span></div>
+  </section>`;
 }
 
 function desenharContador(d, votos) {
@@ -374,8 +387,9 @@ function montarPassos(d) {
   return passos;
 }
 
-function iniciarRevelacao(d, votos) {
+function iniciarRevelacao(d, votos, manual = false) {
   pararRevelacao();
+  revelacaoManual = manual;
   revelacao = { d, votos, passos: montarPassos(d), i: -1, timer: null };
   proximoPasso();
 }
@@ -388,7 +402,7 @@ function proximoPasso() {
   if (r.i >= r.passos.length) return terminarRevelacao();
   const p = r.passos[r.i];
   desenharPasso(r.d, r.votos, p);
-  r.timer = setTimeout(proximoPasso, p.ms);
+  if (!revelacaoManual) r.timer = setTimeout(proximoPasso, p.ms);
 }
 
 function terminarRevelacao() {
@@ -402,6 +416,7 @@ function terminarRevelacao() {
 function pararRevelacao() {
   if (revelacao) clearTimeout(revelacao.timer);
   revelacao = null;
+  revelacaoManual = false;
 }
 
 const DICA_REV = '<div class="t-rev-dica">Espaço ou clique: avançar · Esc: pular</div>';
@@ -560,6 +575,37 @@ document.addEventListener("keydown", (e) => {
   else return;
   mostrarControles();
 });
+
+function executarComandoTelao(acao) {
+  if (!dados) return "O telão ainda está aguardando os dados da votação.";
+  if (acao === "qr") {
+    mudarModo("qr");
+    return "QR Code exibido no telão.";
+  }
+  if (acao === "resultado") {
+    if (dados.faseAberta) return "Encerre a etapa antes de revelar o resultado.";
+    const votos = votosDaEtapa(dados);
+    mudarModo("resultado", { manual: true });
+    if (!votos) return "Nenhum voto registrado nesta etapa.";
+    return "Revelação iniciada. Use Avançar revelação para trocar de tela.";
+  }
+  if (acao === "avancar") {
+    if (!revelacao) return "Nenhuma revelação em andamento.";
+    proximoPasso();
+    return revelacao ? "Revelação avançada." : "Apuração completa exibida.";
+  }
+  if (acao === "automatico") {
+    mudarModo(modoAutomatico(dados), { repetir: false });
+    return "Telão no modo automático.";
+  }
+}
+
+const canalProjecao = abrirCanalTelao();
+if (canalProjecao) canalProjecao.onmessage = ({ data }) => {
+  if (data?.tipo !== "comando" || typeof data.id !== "string") return;
+  const texto = executarComandoTelao(data.acao);
+  if (texto) canalProjecao.postMessage({ tipo: "resposta", id: data.id, texto });
+};
 
 // ---------- início ----------
 lerModo();

@@ -126,3 +126,7 @@ apura as três combinações em cada disputa: um `true` e os demais `false`,
 todos `false` para rejeição e todos `"branco"` para voto em branco. A
 validação no servidor deve rejeitar múltiplos `true` e misturas de
 `"branco"` com SIM ou NÃO no mesmo cargo em disputa.
+
+## Controle do telão pelo painel
+
+Na aba **Etapas**, abra o telão no mesmo navegador e perfil do painel. Mova a janela para o projetor e pressione **F**. Em **Controle da projeção**, mostre o QR Code ou inicie a revelação após encerrar a etapa. Use **Avançar revelação** para passar cada tela no seu ritmo e **Voltar ao automático** para retomar o acompanhamento da votação. Os comandos ficam no navegador.
