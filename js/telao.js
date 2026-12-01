@@ -78,6 +78,7 @@ async function buscar() {
 }
 
 function semLogin() {
+  pararRevelacao();
   dados = null; desenhado = "";
   palco.innerHTML = `<div class="t-centro">
     <h2>Entre no painel primeiro</h2>
@@ -132,6 +133,7 @@ function desenhar() {
   if (assin === desenhado) return;
   desenhado = assin;
   if (modo === "resultado" && precisaRevelar(d, votos)) return iniciarRevelacao(d, votos);
+  if (modo === "resultado" && passosFinais(d, votos).length) return iniciarRevelacao(d, votos, false, true);
   modo === "resultado" ? desenharResultado(d) : desenharResumo(d);
 }
 
@@ -387,10 +389,22 @@ function montarPassos(d) {
   return passos;
 }
 
-function iniciarRevelacao(d, votos, manual = false) {
+function passosFinais(d, votos) {
+  if (d.faseAberta || !votos || !d.fases?.length || d.fase !== d.fases[d.fases.length - 1].n) return [];
+  const eleitos = d.categories.flatMap((cat) => cat.candidates.filter((c) => c.status === "eleito")
+    .map((c) => ({ nome: c.name, cargo: c.cargo || cat.label })));
+  const passos = [{ t: "apuracao-final", ms: 12000 }];
+  for (let i = 0; i < eleitos.length; i += 4) {
+    passos.push({ t: "eleitos-finais", nomes: eleitos.slice(i, i + 4), pagina: i / 4 + 1, total: Math.ceil(eleitos.length / 4), ms: 10000 });
+  }
+  passos.push({ t: "agradecimento" });
+  return passos;
+}
+
+function iniciarRevelacao(d, votos, manual = false, somenteFinal = false) {
   pararRevelacao();
   revelacaoManual = manual;
-  revelacao = { d, votos, passos: montarPassos(d), i: -1, timer: null };
+  revelacao = { d, votos, passos: [...(somenteFinal ? [] : montarPassos(d)), ...passosFinais(d, votos)], i: -1, timer: null };
   proximoPasso();
 }
 
@@ -401,7 +415,17 @@ function proximoPasso() {
   r.i++;
   if (r.i >= r.passos.length) return terminarRevelacao();
   const p = r.passos[r.i];
-  desenharPasso(r.d, r.votos, p);
+  if (p.t === "agradecimento") {
+    marcarRevelado(r.d, r.votos);
+    pararRevelacao();
+    desenhado = [modo, r.d.fase, r.d.faseAberta, JSON.stringify(r.d.categories)].join("|");
+    palco.innerHTML = '<section class="t-rev"><div class="t-rev-sub">Igreja Cristã Presbiteriana Missionária</div><h2 class="t-rev-titulo">Muito obrigado!</h2><p>A ICPM agradece a cada irmão e irmã pela participação na assembleia. Que Deus abençoe a todos!</p></section>';
+    return;
+  }
+  if (p.t === "apuracao-final") desenharResultado(r.d);
+  else if (p.t === "eleitos-finais") apresentarResultado("Eleitos de todas as etapas", p.total > 1 ? `${p.pagina} / ${p.total}` : "",
+    `<div class="t-resumo">${p.nomes.map((c) => `<article class="bloco"><div class="c">${esc(c.cargo)}</div><div class="n">${esc(c.nome)}</div></article>`).join("")}</div>`);
+  else desenharPasso(r.d, r.votos, p);
   if (!revelacaoManual) r.timer = setTimeout(proximoPasso, p.ms);
 }
 

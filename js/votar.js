@@ -28,7 +28,17 @@ const COMPROVANTE = () => N() + 2;
 // ---------- carregamento ----------
 // Abre na hora com os dados guardados no aparelho (se forem recentes) e confere com o servidor.
 // Se algo mudou (etapa, candidatos, votação aberta/fechada), redesenha com os dados novos.
+const emPrevia = new URLSearchParams(location.search).has("previa");
+
+function mostrarPrevia(info) {
+  if (!emPrevia) return;
+  if (!info.categories.length) return aviso("Cédula vazia", "Cadastre candidatos para esta etapa.");
+  estado.etapa = 1;
+  aplicarInfo(info);
+}
+
 (async function iniciar() {
+  if (emPrevia) return;
   try { localStorage.removeItem("codigo_votacao"); } catch { /* armazenamento indisponível */ }
   const parametros = new URLSearchParams(location.search);
   if (parametros.has("codigo")) {
@@ -274,7 +284,7 @@ function telaCedula(cat) {
     })
   );
   $("#voltar").addEventListener("click", () => {
-    irPara(estado.etapa - 1);
+    irPara(Math.max(emPrevia ? 1 : 0, estado.etapa - 1));
   });
   $("#avancar").addEventListener("click", () => irPara(estado.etapa + 1));
 }
@@ -370,7 +380,7 @@ function telaRevisao() {
     <div class="linha-botoes" style="flex-wrap:wrap-reverse">
       <button class="btn btn-contorno flex1" id="corrigir" ${estado.enviando ? "disabled" : ""}>Voltar para corrigir</button>
       <button class="btn btn-principal btn-grande flex2" id="confirmar" ${estado.enviando || estado.jaVotou ? "disabled" : ""}>
-        ${estado.enviando ? "Registrando…" : "Confirmar Voto"}</button>
+        ${estado.enviando ? "Registrando…" : emPrevia ? "Concluir prévia" : "Confirmar Voto"}</button>
     </div>`;
 
   $$("[data-ir]", app).forEach((b) => b.addEventListener("click", () => irPara(Number(b.dataset.ir))));
@@ -379,6 +389,7 @@ function telaRevisao() {
 }
 
 async function confirmar() {
+  if (emPrevia) { app.innerHTML = '<section class="card pad"><h2>Prévia concluída</h2><p>Feche esta janela para voltar ao painel.</p></section>'; return; }
   estado.enviando = true; estado.erro = "";
   desenhar();
   const answers = {};

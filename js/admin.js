@@ -709,6 +709,7 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
   const cargosTexto = (n) => res.categories.filter((k) => k.fase === n).flatMap((k) =>
     k.candidates.filter((x) => x.status === "eleito").map((x) => `${x.cargo || "Eleito"}: ${x.name}`));
 
+  const botaoPrevia = (n) => `<button type="button" class="btn btn-contorno btn-pequeno" data-previa="${n}" ${cand.ok ? "" : "disabled"}>Prévia da cédula</button>`;
   const cartoes = FASES.map((f) => {
     const estadoF = f.n < atual ? "concluida" : f.n === atual ? "atual" : "futura";
     const nomes = nomesDaFase(f.n);
@@ -735,6 +736,7 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
       <p class="pequeno texto-suave" style="margin:6px 0 0">${f.como}</p>
       ${estadoF !== "futura" ? `<p class="pequeno" style="margin:6px 0 0">${votos} voto(s) recebido(s)</p>` : ""}
       ${lista}${resultado}
+      ${botaoPrevia(f.n)}
       <button class="btn btn-contorno btn-pequeno mt" data-imprimir-cedula="${f.n}" ${nomes.length ? "" : "disabled"}>Imprimir cédula</button>
     </div>`;
   }).join("");
@@ -745,7 +747,7 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
     botoes = `<button class="btn btn-principal btn-grande" data-acao="fase_encerrar">Encerrar votação da etapa ${atual}</button>
       <p class="pequeno texto-suave">Encerre quando todos tiverem votado. O resultado fica salvo e você confere antes de seguir.</p>`;
   } else {
-    botoes = `<button class="btn btn-verde btn-grande" data-acao="fase_abrir">Abrir votação da etapa ${atual} · ${FASES[atual - 1].label}</button>`;
+    botoes = `<button class="btn btn-verde btn-grande" data-acao="fase_abrir">Abrir votação da etapa ${atual} · ${FASES[atual - 1].label}</button> ${botaoPrevia(atual)}`;
     const votosAtual = (res.fases || []).find((x) => x.n === atual)?.ballots || 0;
     if (prox && !votosAtual) botoes += `<p class="pequeno texto-suave">Esta etapa ainda não tem votos. Abra a votação; depois de encerrar,
       aparece aqui o botão para preparar a etapa ${prox.n} (${prox.label}).</p>`;
@@ -829,6 +831,29 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
   $$("[data-imprimir-cedula]", caixa).forEach((b) => b.addEventListener("click", () => {
     const fase = FASES.find((f) => f.n === Number(b.dataset.imprimirCedula));
     imprimirCedula(fase, nomesDaFase(fase.n), s);
+  }));
+  $("[data-previa]", caixa).forEach((botao) => botao.addEventListener("click", () => {
+    const fase = Number(botao.dataset.previa);
+    const candidates = nomesDaFase(fase);
+    const categories = CATEGORIAS.filter((cat) => cat.fase === fase && candidates.some((c) => c.category === cat.key))
+      .map((cat) => ({ ...cat, label: cat.label.replace(/ \(etapa \d+\)$/, "") }));
+    const dialogo = document.createElement("dialog");
+    dialogo.style.cssText = "padding:12px;border:0;border-radius:16px;width:min(440px,95vw)";
+    dialogo.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between"><strong>Prévia da cédula</strong><button class="btn btn-contorno btn-pequeno">Fechar</button></div>';
+    const tela = document.createElement("iframe");
+    tela.title = "Cédula em modo de prévia";
+    tela.style.cssText = "width:100%;height:73vh;border:0;margin-top:8px";
+    tela.onload = () => tela.contentWindow.mostrarPrevia({
+      church_name: s.church_name, title: s.title, logo_url: s.logo_url, fase,
+      fase_label: FASES.find((f) => f.n === fase).label, eleicao_id: ELEICAO.id,
+      status: "open", usar_codigo: true, categories, candidates
+    });
+    tela.src = "votar.html?previa=1";
+    dialogo.append(tela);
+    document.body.append(dialogo);
+    dialogo.querySelector("button").onclick = () => dialogo.close();
+    dialogo.onclose = () => dialogo.remove();
+    dialogo.showModal();
   }));
   $("#b-telao").addEventListener("click", abrirTelao);
   $("[data-telao]", caixa).forEach((botao) => {
