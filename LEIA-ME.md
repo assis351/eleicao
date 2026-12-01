@@ -13,7 +13,7 @@ Formato: o membro vota **SIM ou NÃO** em cada candidato, uma única vez.
 ```
 index.html        ← tela inicial
 votar.html        ← votação
-admin.html        ← painel do administrador (senha 3524)
+admin.html        ← painel do administrador
 resultados.html   ← resultado público (só se você liberar)
 css/style.css     ← cores e visual
 js/config.js      ← AQUI vai o endereço do script do Google
@@ -75,7 +75,7 @@ Abra a **Planilha Google** (no Google Drive, ou pelo botão **Abrir Planilha Goo
 A planilha guarda só o **total** de SIM e NÃO de cada candidato — nunca como cada pessoa votou.
 **Não compartilhe a planilha** (ela tem os CPFs). O site funciona com ela privada.
 
-## Usar o painel (`admin.html`, usuário `admin`, senha `3524`)
+## Usar o painel (`admin.html`)
 
 - **Resultados** — SIM, NÃO, %, Eleito/Não eleito, exportar PDF/Excel, abrir a Planilha Google.
 - **Candidatos** — cadastrar, editar (foto vai para uma pasta "Fotos - Votação" no seu Drive) e excluir.
@@ -87,8 +87,7 @@ A planilha guarda só o **total** de SIM e NÃO de cada candidato — nunca como
 
 ## Trocar a senha
 
-Apps Script → no topo do código mude `var ADMIN_SENHA = "3524";` → Salvar →
-**Implantar → Gerenciar implantações → ✏ (editar) → Versão: Nova versão → Implantar**.
+Em Configurações do projeto → Propriedades do script, configure `ADMIN_USUARIO` e `ADMIN_SENHA`. Para uma planilha externa, configure também `ID_PLANILHA`.
 
 > Sempre que mudar o código do script, faça esse "Nova versão" — assim o endereço `/exec` continua o mesmo.
 
@@ -119,8 +118,7 @@ A etapa 4 da Assembleia Geral e os cargos de superintendente e secretário
 as opções são SIM, NÃO e BRANCO. Em disputa, o eleitor pode escolher um único
 nome, votar NÃO para todos ou votar em branco.
 
-O Apps Script incluído neste ZIP é anterior à Assembleia Geral e à EBD.
-Mantenha a implantação atual. Antes de usar a cédula em uma eleição real,
+O código e o manifesto em `google-apps-script/` correspondem à implantação ativa, versão 19 de 30/11/2026. Nesta cópia, as credenciais administrativas e o identificador da planilha são lidos das propriedades do script. Antes de usar a cédula em uma eleição real,
 valide em uma cópia de teste do Apps Script atual se a ação `vote` aceita e
 apura as três combinações em cada disputa: um `true` e os demais `false`,
 todos `false` para rejeição e todos `"branco"` para voto em branco. A
