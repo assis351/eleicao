@@ -945,7 +945,7 @@ function acaoInfo(p, ss) {
   });
   var chaves = cats.map(function (c) { return c.key; });
   return {
-    ok: true, church_name: s.church_name, title: s.title, logo_url: s.logo_url,
+    ok: true, church_name: s.church_name, title: s.title, logo_url: s.logo_url, brand_colors: s.brand_colors,
     start_at: s.start_at, end_at: s.end_at, results_public: s.results_public, status: situacao(s),
     require_id: s.require_id, usar_codigo: s.usar_codigo, fase: s.fase, fase_label: rotuloFase(s.fase), fases: FASES,
     eleicao_id: ELEICAO.id, eleicao_nome: ELEICAO.nome,
