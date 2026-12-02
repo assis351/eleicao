@@ -1,6 +1,17 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
+  <style>
+    #aba-etapas [role="group"][aria-label="Controles da apresentação"] { display:grid; grid-template-columns:repeat(auto-fit,minmax(138px,1fr)); gap:10px; }
+    #aba-etapas [data-telao] { min-height:54px; padding:11px 14px; border:1px solid rgba(255,255,255,.18); border-radius:12px; background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(255,255,255,.04)); color:inherit; font:inherit; font-weight:700; line-height:1.2; white-space:normal; transition:transform .16s ease,background .16s ease,border-color .16s ease,box-shadow .16s ease; }
+    #aba-etapas [data-telao]:hover:not(:disabled) { transform:translateY(-2px); background:rgba(111,144,27,.24); border-color:rgba(184,220,115,.55); box-shadow:0 6px 16px rgba(0,0,0,.18); }
+    #aba-etapas [data-telao]:focus-visible { outline:3px solid #f5b67e; outline-offset:2px; }
+    #aba-etapas [data-telao]:disabled { opacity:.48; cursor:not-allowed; }
+    #aba-etapas [data-telao="resultado"] { background:linear-gradient(135deg,#a8490d,#d66b21); border-color:transparent; color:#fff; }
+    #aba-etapas [data-telao="qr"] { background:linear-gradient(135deg,#587715,#769a20); border-color:transparent; color:#fff; }
+    #telao-status { min-height:1.5em; padding:10px 12px; border-radius:10px; background:rgba(255,255,255,.045); }
+    @media (max-width:520px) { #aba-etapas [role="group"][aria-label="Controles da apresentação"] { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  </style>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#22341a">
@@ -76,6 +87,6 @@
   <script src="js/ata.js?v=6"></script>
   <script src="js/canal-telao.js?v=2"></script>
   <script src="js/cartao-eleitos.js"></script>
-  <script src="js/admin.js?v=25"></script>
+  <script src="js/admin.js?v=26"></script>
 </body>
 </html>
