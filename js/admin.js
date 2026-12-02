@@ -484,6 +484,42 @@ const paraISO = (v) => (v ? new Date(v).toISOString() : null);
 
 let cfg = null;
 
+function paletaDaImagem(arquivo) {
+  return new Promise((resolve) => {
+    const imagem = new Image();
+    imagem.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 48;
+        const contexto = canvas.getContext("2d", { willReadFrequently: true });
+        contexto.drawImage(imagem, 0, 0, 48, 48);
+        const pixels = contexto.getImageData(0, 0, 48, 48).data;
+        const tons = new Map();
+        for (let i = 0; i < pixels.length; i += 16) {
+          const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+          const max = Math.max(r, g, b), min = Math.min(r, g, b);
+          if (pixels[i + 3] < 180 || max < 55 || max - min < 28) continue;
+          const hue = Math.round((Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180 / Math.PI + 360) % 360 / 20) * 20;
+          tons.set(hue, (tons.get(hue) || 0) + 1);
+        }
+        const hue = [...tons].sort((x, y) => y[1] - x[1])[0]?.[0] ?? 105;
+        const cor = (h, s, l) => {
+          const a = s * Math.min(l, 1 - l);
+          const f = n => {
+            const k = (n + h / 30) % 12;
+            return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+          };
+          return "#" + f(0) + f(8) + f(4);
+        };
+        resolve({ primary: cor(hue, .56, .38), accent: cor((hue + 35) % 360, .72, .54) });
+      } catch { resolve(null); }
+      URL.revokeObjectURL(imagem.src);
+    };
+    imagem.onerror = () => resolve(null);
+    imagem.src = URL.createObjectURL(arquivo);
+  });
+}
+
 async function abaConfig(msg = "") {
   const { ok, status, dados } = await chamar("settings");
   if (sessaoExpirou(status)) return;
@@ -595,10 +631,10 @@ function desenharConfig(msg = "") {
     const arq = e.target.files[0];
     if (!arq) return;
     ler();
-    const url = await enviarImagem(arq);
-    if (url) { cfg.logo_url = url; desenharConfig("Logo enviada. Clique em Salvar configurações."); }
+    const [url, paleta] = await Promise.all([enviarImagem(arq), paletaDaImagem(arq)]);
+    if (url) { cfg.logo_url = url; cfg.brand_colors = paleta; desenharConfig("Logo enviada. Salve as configurações para aplicar as cores ao site."); }
   });
-  $("#g-logo-rem")?.addEventListener("click", () => { ler(); cfg.logo_url = ""; desenharConfig("Clique em Salvar configurações."); });
+  $("#g-logo-rem")?.addEventListener("click", () => { ler(); cfg.logo_url = ""; cfg.brand_colors = null; desenharConfig("Clique em Salvar configurações."); });
 
   $("#g-zerar").addEventListener("click", async () => {
     const t = prompt("ATENÇÃO: isso apaga TODOS os votos e libera todos para votar de novo.\nCandidatos e eleitores continuam cadastrados.\n\nDigite ZERAR para confirmar:");
