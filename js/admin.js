@@ -809,9 +809,15 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
         <div class="rotulo">Controle da projeção</div>
         <label><input type="checkbox" id="anuncio-privado" ${aguardaAnuncio(ELEICAO.id) ? "checked" : ""}> Conferir o resultado antes de projetar</label>
         <p class="pequeno texto-suave">Com esta opção ativa, confira a apuração no painel e clique em Apresentar resultado para liberar o telão neste navegador.</p>
-        <div class="linha-botoes" role="group" aria-label="Controle da projeção">
-          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="qr">Mostrar QR Code</button>
+        <div class="linha-botoes" role="group" aria-label="Controles da apresentação">
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="contador">Contador</button>
           <button type="button" class="btn btn-contorno btn-pequeno" data-telao="resultado">Apresentar resultado</button>
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="resumo">Todos os eleitos</button>
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="mensagem">Mensagem</button>
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="agenda">Agenda</button>
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="tutorial">Como votar</button>
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="suspense">Alternar suspense</button>
+          <button type="button" class="btn btn-contorno btn-pequeno" data-telao="qr">Mostrar QR Code</button>
           <button type="button" class="btn btn-contorno btn-pequeno" data-telao="avancar">Avançar revelação</button>
           <button type="button" class="btn btn-contorno btn-pequeno" data-telao="automatico">Voltar ao automático</button>
         </div>
