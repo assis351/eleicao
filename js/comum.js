@@ -204,3 +204,22 @@ function lerInfoGuardada(idadeMaxMs) {
     return x.d;
   } catch { return null; }
 }
+
+
+async function aplicarTemaDaLogo() {
+  const resposta = await chamar("info");
+  const paleta = resposta.ok ? resposta.dados.brand_colors : null;
+  if (!paleta || !/^#[0-9a-f]{6}$/i.test(paleta.primary) || !/^#[0-9a-f]{6}$/i.test(paleta.accent)) return;
+  const raiz = document.documentElement;
+  raiz.style.setProperty("--verde-950", paleta.primary);
+  raiz.style.setProperty("--verde-900", paleta.primary);
+  raiz.style.setProperty("--verde-800", paleta.primary);
+  raiz.style.setProperty("--verde-700", paleta.primary);
+  raiz.style.setProperty("--verde-600", paleta.primary);
+  raiz.style.setProperty("--laranja-600", paleta.accent);
+  raiz.style.setProperty("--laranja-500", paleta.accent);
+  raiz.style.setProperty("--laranja-300", paleta.accent);
+  raiz.style.setProperty("--laranja-100", paleta.accent);
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", aplicarTemaDaLogo, { once: true });
+else aplicarTemaDaLogo();
