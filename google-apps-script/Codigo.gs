@@ -128,6 +128,7 @@ var CONFIG = [
   ["church_name", "Nome da igreja", "Igreja Cristã Presbiteriana Missionária"],
   ["title", "Título da eleição", "Eleição de Liderança 2026"],
   ["logo_url", "Logo (endereço da imagem)", ""],
+  ["brand_colors", "Paleta de cores da identidade visual", ""],
   ["min_percent", "% mínimo de SIM para ser eleito (precisa ser MAIOR)", 50],
   ["start_at", "Início da votação (horário de Brasília)", ""],
   ["end_at", "Fim da votação (horário de Brasília)", ""],
@@ -442,6 +443,14 @@ function dadosDaAba(aba, colunas) {
   return n > 0 ? aba.getRange(2, 1, n, colunas).getValues() : [];
 }
 
+function lerPaleta(valor) {
+  try {
+    var p = typeof valor === "string" ? JSON.parse(valor) : valor;
+    if (p && /^#[0-9a-f]{6}$/i.test(p.primary) && /^#[0-9a-f]{6}$/i.test(p.accent)) return p;
+  } catch (e) { /* usa a paleta padrão */ }
+  return null;
+}
+
 function lerTudo(ss) {
   var cfg = {};
   CONFIG.forEach(function (x) { cfg[x[0]] = x[2]; });
@@ -460,6 +469,7 @@ function lerTudo(ss) {
     church_name: String(cfg.church_name || CONFIG[0][2]),
     title: String(cfg.title || CONFIG[1][2]),
     logo_url: cfg.logo_url ? String(cfg.logo_url) : null,
+    brand_colors: lerPaleta(cfg.brand_colors),
     min_percent: Math.max(0, Math.min(99, numero(cfg.min_percent, 50))),
     start_at: paraISO(cfg.start_at),
     end_at: paraISO(cfg.end_at),
@@ -552,7 +562,7 @@ function gravarConfig(ss, chave, valor) {
 // Regrava a aba Configurações inteira, na ordem certa, a partir de "s" (settings)
 function gravarTodasConfigs(ss, s) {
   var valor = {
-    church_name: s.church_name, title: s.title, logo_url: s.logo_url || "",
+    church_name: s.church_name, title: s.title, logo_url: s.logo_url || "", brand_colors: s.brand_colors ? JSON.stringify(s.brand_colors) : "",
     min_percent: s.min_percent,
     start_at: s.start_at ? new Date(s.start_at) : "", end_at: s.end_at ? new Date(s.end_at) : "",
     results_public: s.results_public ? "Sim" : "Não", require_id: s.require_id ? "Sim" : "Não",
@@ -1240,6 +1250,7 @@ function acaoSalvarConfig(p, ss) {
     s.church_name = String(b.church_name || CONFIG[0][2]).trim();
     s.title = String(b.title || CONFIG[1][2]).trim();
     s.logo_url = String(b.logo_url || "").trim();
+    s.brand_colors = lerPaleta(b.brand_colors);
     s.min_percent = Math.max(0, Math.min(99, numero(b.min_percent, 50)));
     s.start_at = ini ? ini.toISOString() : null;
     s.end_at = fim ? fim.toISOString() : null;
