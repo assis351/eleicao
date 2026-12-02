@@ -649,6 +649,14 @@ document.addEventListener("keydown", (e) => {
 function executarComandoTelao(acao) {
   if (dados?.proposta?.aberta) return "A proposta está em votação.";
   if (!dados) return "O telão ainda está aguardando os dados da votação.";
+  if (["contador", "resumo", "mensagem", "agenda", "tutorial"].includes(acao)) {
+    mudarModo(acao);
+    return "Apresentação atualizada no telão.";
+  }
+  if (acao === "suspense") {
+    alternarSuspense();
+    return suspense ? "Suspense ativado." : "Suspense desativado.";
+  }
   if (acao === "qr") {
     mudarModo("qr");
     return "QR Code exibido no telão.";
