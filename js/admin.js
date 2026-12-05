@@ -308,6 +308,8 @@ function desenharEleitores(msg = "") {
       <div class="card numero destaque"><div class="r">Participação</div><div class="v">${porcentagem(pct)}</div></div>
     </div>
 
+    <p id="e-presentes" class="pequeno texto-suave" role="status"></p>
+
     ${formularioPapel()}
 
     <section class="card pad mt-g">
@@ -361,11 +363,12 @@ function desenharEleitores(msg = "") {
         ${URL_PLANILHA ? `<a class="btn btn-verde btn-pequeno direita" href="${esc(URL_PLANILHA)}" target="_blank" rel="noopener">Abrir Planilha Google</a>` : ""}
       </div>
       <div class="tabela-wrap"><table class="tabela">
-        <thead><tr><th>Nome</th><th>Código</th><th>Situação</th><th></th></tr></thead>
+        <thead><tr><th>Nome</th><th>Código</th><th>Presença</th><th>Situação</th><th></th></tr></thead>
         <tbody id="e-corpo"></tbody>
       </table></div>
     </section>`;
 
+  atualizarTotalPresentes();
   desenharTabelaEleitores();
 
   $("#form-um").addEventListener("submit", async (e) => {
@@ -441,6 +444,12 @@ async function cadastrar(lista) {
   abaEleitores(m);
 }
 
+function atualizarTotalPresentes() {
+  const presentes = eleitores.filter((v) => v.presente).length;
+  const total = $("#e-presentes");
+  if (total) total.textContent = presentes === 1 ? "1 eleitor presente" : `${presentes} eleitores presentes`;
+}
+
 function desenharTabelaEleitores() {
   const b = filtroEleitores.busca.toLowerCase();
   const lista = eleitores.filter((v) =>
@@ -448,14 +457,38 @@ function desenharTabelaEleitores() {
     (!b || v.name.toLowerCase().includes(b) || v.doc.toLowerCase().includes(b))
   );
   $("#e-corpo").innerHTML = lista.length === 0
-    ? `<tr><td colspan="4" class="vazio">Nenhum eleitor.</td></tr>`
+    ? `<tr><td colspan="5" class="vazio">Nenhum eleitor.</td></tr>`
     : lista.map((v) => `<tr>
         <td><strong>${esc(v.name)}</strong></td>
         <td class="mono">${esc(mascarar(v.doc))}</td>
+        <td><label><input type="checkbox" data-presenca="${v.id}" aria-label="Presença de ${esc(v.name)}" ${v.presente ? "checked" : ""}> Presente</label></td>
         <td>${controlePapel?.papel.reservas.includes(v.id) ? '<span class="etiqueta neutra">Reservado para papel</span>' : v.has_voted ? `<span class="etiqueta sim">Votou · ${dataHora(v.voted_at)}</span>` : `<span class="etiqueta neutra">Não votou</span>`}</td>
         <td style="text-align:right">${controlePapel?.identificado && !v.has_voted ? `<button class="link-btn verde pequeno" data-papel="${v.id}">${controlePapel.papel.reservas.includes(v.id) ? "Retirar reserva" : "Reservar para papel"}</button> ` : ""}
           <button class="link-btn vermelho pequeno" data-rem="${v.id}">remover</button></td>
       </tr>`).join("");
+  $$("[data-presenca]").forEach((campo) => campo.addEventListener("change", async () => {
+    const v = eleitores.find((eleitor) => eleitor.id === Number(campo.dataset.presenca));
+    const eleicao = ELEICAO.id;
+    const presente = campo.checked;
+    campo.disabled = true;
+    const { ok, status, dados } = await chamar("voter_presence_save", {
+      eleicao, id: v.id, doc: v.doc, presente
+    });
+    if (sessaoExpirou(status) || ELEICAO.id !== eleicao) return;
+    if (ok) {
+      const atual = eleitores.find((eleitor) => eleitor.id === v.id && eleitor.doc === v.doc);
+      if (atual) {
+        atual.presente = presente;
+        const controle = $(`[data-presenca="${v.id}"]`);
+        if (controle) controle.checked = presente;
+        atualizarTotalPresentes();
+      }
+    } else {
+      campo.checked = !!v.presente;
+      alert(dados.error || "Não foi possível salvar a presença.");
+    }
+    campo.disabled = false;
+  }));
   $$("[data-papel]").forEach((btn) => btn.addEventListener("click", () => {
     const id = Number(btn.dataset.papel);
     const reservas = new Set(controlePapel.papel.reservas);
