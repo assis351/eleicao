@@ -302,13 +302,11 @@ function desenharEleitores(msg = "") {
 
   $("#aba-eleitores").innerHTML = `
     <div class="resumo">
-      <div class="card numero"><div class="r">Eleitores</div><div class="v">${eleitores.length}</div></div>
+      <div class="card numero"><div class="r">Eleitores cadastrados</div><div class="v">${eleitores.length}</div></div>
       <div class="card numero"><div class="r">Já votaram</div><div class="v">${votaram}</div></div>
-      <div class="card numero"><div class="r">Faltam votar</div><div class="v">${eleitores.length - votaram}</div></div>
+      <div class="card numero"><div class="r">Presentes</div><div id="e-presentes" class="v" role="status"></div></div>
       <div class="card numero destaque"><div class="r">Participação</div><div class="v">${porcentagem(pct)}</div></div>
     </div>
-
-    <p id="e-presentes" class="pequeno texto-suave" role="status"></p>
 
     ${formularioPapel()}
 
@@ -447,7 +445,7 @@ async function cadastrar(lista) {
 function atualizarTotalPresentes() {
   const presentes = eleitores.filter((v) => v.presente).length;
   const total = $("#e-presentes");
-  if (total) total.textContent = presentes === 1 ? "1 eleitor presente" : `${presentes} eleitores presentes`;
+  if (total) total.textContent = String(presentes);
 }
 
 function desenharTabelaEleitores() {
