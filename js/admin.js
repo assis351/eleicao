@@ -315,9 +315,7 @@ function desenharEleitores(msg = "") {
         Códigos de votação
         <span class="etiqueta ${modoCodigoLigado ? "eleito" : "neutra"}">${modoCodigoLigado ? "Ligado: os membros votam com código" : "Desligado (ligue em Configurações)"}</span>
       </div>
-      <p class="pequeno texto-suave" style="margin-top:0">Gere um código para cada membro presente. Imprima os cartões (com QR Code)
-        ou copie a lista para mandar pelo WhatsApp. Entregue os cartões <strong>sem anotar quem recebeu qual</strong>:
-        assim nem a mesa sabe de quem é cada código, e o voto continua secreto.</p>
+      <p class="pequeno texto-suave" style="margin-top:0">Cadastre o nome completo e o código de cada eleitor antes de entregar o cartão. Para associar um código gerado, substitua o nome provisório na planilha. O sistema guarda apenas os totais dos votos.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
         <input id="c-qtd" type="number" min="1" max="1000" class="campo" style="width:110px" value="50" aria-label="Quantidade de códigos">
         <button type="button" class="btn btn-verde" id="c-gerar">Gerar códigos</button>

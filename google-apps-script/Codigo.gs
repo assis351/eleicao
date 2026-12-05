@@ -925,11 +925,6 @@ function normalizarDoc(v) {
   return bruto.replace(/\s+/g, "").toUpperCase();
 }
 
-function mesmoPrimeiroNome(a, b) {
-  var x = semAcento(a).split(" ")[0], y = semAcento(b).split(" ")[0];
-  return !!x && x === y;
-}
-
 function candidatosPublicos(d) {
   return ordenarCandidatos(d.candidates).map(function (c) {
     return { id: c.id, category: c.category, name: c.name, description: c.description, photo_url: c.photo_url, sort_order: c.sort_order };
@@ -939,26 +934,26 @@ function candidatosPublicos(d) {
 // código de votação: compara só letras e números (aceita minúsculas, espaços e traços)
 function normalizarCodigo(v) { return String(v == null ? "" : v).toUpperCase().replace(/[^A-Z0-9]/g, ""); }
 
-function buscarEleitor(d, nome, doc, soCodigo) {
-  if (soCodigo) {
-    var cod = normalizarCodigo(doc), achado = null;
-    if (!cod) return { falha: erro("Digite o seu código de votação.") };
-    for (var k = 0; k < d.voters.length; k++) if (normalizarCodigo(d.voters[k].doc) === cod) { achado = d.voters[k]; break; }
-    if (!achado) return { falha: erro("Código não encontrado. Confira as letras e números do seu cartão.", 404, { codigoInvalido: true }) };
-    if (achado.has_voted) return { falha: erro("Este código já votou nesta etapa. Cada código vale um voto por etapa.", 409, { alreadyVoted: true }) };
-    if (lerPapel(d.settings.fase).reservas.indexOf(achado.id) >= 0) return { falha: erro("Este eleitor está reservado para votar em papel.", 409) };
-    return { eleitor: achado };
-  }
-  var docNorm = normalizarDoc(doc);
-  if (!String(nome || "").trim() || !docNorm) return { falha: erro("Preencha seu nome completo e o CPF ou código.") };
-  var v = null;
-  for (var i = 0; i < d.voters.length; i++) if (normalizarDoc(d.voters[i].doc) === docNorm) { v = d.voters[i]; break; }
-  // mesma mensagem nos dois casos para não revelar quais CPFs estão cadastrados
-  if (!v || !mesmoPrimeiroNome(nome, v.name))
-    return { falha: erro("Eleitor não encontrado. Confira o nome e o CPF/código ou procure a secretaria da igreja.", 404) };
-  if (v.has_voted) return { falha: erro("Você já votou. Cada membro pode votar apenas uma vez.", 409, { alreadyVoted: true }) };
+function eleitorPorNomeECodigo(lista, nome, doc, usarCodigo) {
+  var nomeNorm = semAcento(nome), docNorm = normalizarDoc(doc);
+  if (!nomeNorm || !docNorm || (usarCodigo && /^\d{11}$/.test(docNorm))) return null;
+  return lista.find(function (v) {
+    return !/^Código \d+$/i.test(v.name) &&
+      semAcento(v.name) === nomeNorm && normalizarDoc(v.doc) === docNorm;
+  }) || null;
+}
+
+function buscarEleitor(d, nome, doc, usarCodigo) {
+  var v = eleitorPorNomeECodigo(d.voters, nome, doc, usarCodigo);
+  if (!v) return erroIdentificacaoEleitor();
+  if (v.has_voted) return { falha: erro("Você já votou nesta etapa.", 409, { alreadyVoted: true }) };
   if (lerPapel(d.settings.fase).reservas.indexOf(v.id) >= 0) return { falha: erro("Este eleitor está reservado para votar em papel.", 409) };
   return { eleitor: v };
+}
+
+function erroIdentificacaoEleitor() {
+  Utilities.sleep(700);
+  return { falha: erro("Confira o nome completo e o código cadastrados na aba Eleitores ou procure a mesa.", 404) };
 }
 
 function acaoInfo(p, ss) {
@@ -985,11 +980,8 @@ function acaoConferir(p, ss) {
   var d = lerTudo(ss), st = situacao(d.settings);
   if (st !== "open") return msgFechada(st, d.settings);
   var r = buscarEleitor(d, p.name, p.doc, d.settings.usar_codigo);
-  if (r.falha) {
-    if (r.falha.codigoInvalido) Utilities.sleep(700); // dificulta "chutar" códigos
-    return r.falha;
-  }
-  return { ok: true, firstName: d.settings.usar_codigo ? "" : r.eleitor.name.split(" ")[0] };
+  if (r.falha) return r.falha;
+  return { ok: true, firstName: r.eleitor.name.split(" ")[0] };
 }
 
 function acaoVotar(p, ss) {
@@ -1008,9 +1000,7 @@ function acaoVotar(p, ss) {
   try {
     var d = lerTudo(ss), st = situacao(d.settings);
     if (st !== "open") return msgFechada(st, d.settings);
-    // com identificação ligada, confere o eleitor; sem ela, aceita o voto direto
-    var r = d.settings.usar_codigo ? buscarEleitor(d, p.name, p.doc, true)
-      : d.settings.require_id ? buscarEleitor(d, p.name, p.doc) : { eleitor: null };
+    var r = buscarEleitor(d, p.name, p.doc, d.settings.usar_codigo);
     if (r.falha) return r.falha;
 
     // precisa ter exatamente uma resposta para CADA candidato DA ETAPA ATUAL

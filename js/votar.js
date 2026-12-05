@@ -161,7 +161,7 @@ function telaCodigo() {
   app.innerHTML = `
     <form id="form-id" class="card pad" autocomplete="off">
       <h2 class="titulo-etapa">Identificação</h2>
-      <p class="texto-suave">Informe seu nome completo e o código do cartão em cada etapa. Ele vale <strong>um voto em cada etapa</strong>.</p>
+      <p class="texto-suave">Informe o nome completo e o código que a mesa cadastrou para você em cada etapa. Ele vale <strong>um voto em cada etapa</strong>.</p>
       <div class="grupo mt-g">
         <label class="rotulo" for="nome">Nome completo</label>
         <input id="nome" class="campo" autocomplete="off" placeholder="Ex: Maria da Silva" required value="${esc(estado.nome)}" ${estado.enviando ? "disabled" : ""}>

@@ -42,10 +42,8 @@ function votarProposta(p, ss) {
   return comTrava(function () {
     var atual = ultimaProposta(ss);
     if (eleicaoAtiva() !== "assembleia" || !atual || !atual.aberta || atual.id !== p.id) return erro("Esta proposta já foi encerrada.", 409);
-    var codigo = normalizarCodigo(p.doc);
-    var eleitor = lerTudo(ss).voters.find(function (v) { return normalizarCodigo(v.doc) === codigo; });
-    if (!eleitor || (eleitor.name.indexOf(PREFIXO_CODIGO) !== 0 && !mesmoPrimeiroNome(p.name, eleitor.name)))
-      return erro("Confira seu nome e o código do cartão.", 404);
+    var eleitor = eleitorPorNomeECodigo(lerTudo(ss).voters, p.name, p.doc, true);
+    if (!eleitor) return erroIdentificacaoEleitor().falha;
     if (atual.participantes.indexOf(eleitor.id) >= 0) return erro("Seu voto nesta proposta já está registrado.", 409);
     atual.totais[indice]++;
     atual.participantes.push(eleitor.id);
