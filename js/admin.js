@@ -64,11 +64,12 @@ $("#sair").addEventListener("click", async () => {
 });
 
 let resultadosIniciados = false;
+let atualizarResultados;
 let URL_PLANILHA = "";
 // ---------- Qual votação está no ar (Assembleia Geral / Diretoria da EBD) ----------
 let ELEICAO = { id: "assembleia", nome: "Assembleia Geral" };
-async function carregarCatalogo() {
-  const { ok, dados } = await chamar("results");
+async function carregarCatalogo(resposta) {
+  const { ok, dados } = await resposta;
   if (!ok || !dados.catalogo) return; // servidor antigo: usa as listas fixas acima
   ELEICAO = dados.eleicao;
   CATEGORIAS = dados.catalogo.categorias.map((c) => ({
@@ -105,10 +106,10 @@ async function abrirPainel() {
   $("#painel").classList.remove("oculto");
   if (!resultadosIniciados) {
     resultadosIniciados = true;
-    await carregarCatalogo();
-    const { ok, dados } = await chamar("settings");  // pega o link da Planilha Google
-    if (ok) URL_PLANILHA = dados.spreadsheet_url;
-    iniciarResultados($("#aba-resultados"), { planilhaUrl: URL_PLANILHA });
+    const respostaInicial = chamar("results");
+    const [, config] = await Promise.all([carregarCatalogo(respostaInicial), chamar("settings")]);
+    if (config.ok) URL_PLANILHA = config.dados.spreadsheet_url;
+    atualizarResultados = iniciarResultados($("#aba-resultados"), { planilhaUrl: URL_PLANILHA, respostaInicial });
   }
 }
 
@@ -124,6 +125,7 @@ $$(".abas button").forEach((b) =>
     $$(".abas button").forEach((x) => x.classList.toggle("ativa", x === b));
     $$("main > section").forEach((s) => s.classList.add("oculto"));
     $(`#aba-${b.dataset.aba}`).classList.remove("oculto");
+    if (b.dataset.aba === "resultados") atualizarResultados?.();
     if (b.dataset.aba === "etapas") abaEtapas();
     if (b.dataset.aba === "candidatos") abaCandidatos();
     if (b.dataset.aba === "eleitores") abaEleitores();
@@ -762,11 +764,10 @@ function vigiarRitmo(aberta, fase) {
 async function abaEtapas(msg = "", tipoMsg = "info") {
   const caixa = $("#aba-etapas");
   if (!caixa.innerHTML) caixa.innerHTML = '<p class="texto-suave">Carregando…</p>';
-  const [c, r] = await Promise.all([chamar("settings"), chamar("results")]);
+  const [c, r, cand] = await Promise.all([chamar("settings"), chamar("results"), chamar("candidates")]);
   if (sessaoExpirou(c.status) || sessaoExpirou(r.status)) return;
   if (!c.ok || !r.ok) { caixa.innerHTML = `<div class="alerta erro">${esc((c.dados || r.dados).error || "Erro ao carregar.")}</div>`; return; }
   const s = c.dados, res = r.dados;
-  const cand = await chamar("candidates");
   const todos = cand.ok ? cand.dados.list : [];
   const atual = s.fase, aberta = s.fase_aberta;
   const prox = FASES[atual]; // próxima etapa (ou undefined na última)

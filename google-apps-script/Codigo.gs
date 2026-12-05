@@ -451,7 +451,7 @@ function lerPaleta(valor) {
   return null;
 }
 
-function lerTudo(ss) {
+function lerTudo(ss, semCandidatos) {
   var cfg = {};
   CONFIG.forEach(function (x) { cfg[x[0]] = x[2]; });
   var porRotulo = {};
@@ -490,8 +490,9 @@ function lerTudo(ss) {
     telao_mensagens: String(cfg.telao_mensagens || "")
   };
 
+  var linhasCandidatos = semCandidatos ? [] : dadosDaAba(ss.getSheetByName(ABA_CAND), 9);
   var candidatos = [];
-  dadosDaAba(ss.getSheetByName(ABA_CAND), 9).forEach(function (l, i) {
+  linhasCandidatos.forEach(function (l, i) {
     var cat = chaveCategoria(l[1]);
     if (!numero(l[0], 0) || !cat || !String(l[2]).trim()) return;
     candidatos.push({
@@ -501,9 +502,14 @@ function lerTudo(ss) {
     });
   });
 
-  var eleitores = [];
-  var abaEleitores = ss.getSheetByName(ABA_ELE);
-  dadosDaAba(abaEleitores, Math.min(6, abaEleitores.getMaxColumns())).forEach(function (l, i) {
+  var eleitores = lerEleitores(ss);
+  settings.presentes = eleitores.filter(function (v) { return v.presente; }).length;
+  return { ss: ss, settings: settings, candidates: candidatos, voters: eleitores, linhasCandidatos: linhasCandidatos };
+}
+
+function lerEleitores(ss) {
+  var eleitores = [], aba = ss.getSheetByName(ABA_ELE);
+  dadosDaAba(aba, Math.min(6, aba.getMaxColumns())).forEach(function (l, i) {
     if (!numero(l[0], 0) || !String(l[1]).trim() || l[2] === "") return;
     var doc = typeof l[2] === "number" ? ("00000000000" + l[2]).slice(-11) : String(l[2]).trim();
     eleitores.push({
@@ -511,9 +517,7 @@ function lerTudo(ss) {
       has_voted: ehSim(l[3]), voted_at: paraISO(l[4]), presente: ehSim(l[5]), linha: i + 2
     });
   });
-
-  settings.presentes = eleitores.filter(function (v) { return v.presente; }).length;
-  return { ss: ss, settings: settings, candidates: candidatos, voters: eleitores };
+  return eleitores;
 }
 
 function ordenarCandidatos(lista) {
@@ -977,7 +981,7 @@ function acaoInfo(p, ss) {
 }
 
 function acaoConferir(p, ss) {
-  var d = lerTudo(ss), st = situacao(d.settings);
+  var d = lerTudo(ss, true), st = situacao(d.settings);
   if (st !== "open") return msgFechada(st, d.settings);
   var r = buscarEleitor(d, p.name, p.doc, d.settings.usar_codigo);
   if (r.falha) return r.falha;
@@ -1056,9 +1060,8 @@ function acaoVotar(p, ss) {
     });
     // grava "Votos SIM", "Votos NÃO" e "Votos BRANCO" de uma vez só (com o cabeçalho)
     var abaCand = ss.getSheetByName(ABA_CAND);
-    var faixa = abaCand.getRange(1, 7, abaCand.getLastRow(), 3);
-    var totais = faixa.getValues();
-    totais[0] = CAB_CAND.slice(6);
+    var totais = [CAB_CAND.slice(6)].concat(d.linhasCandidatos.map(function (linha) { return linha.slice(6); }));
+    var faixa = abaCand.getRange(1, 7, totais.length, 3);
     d.candidates.forEach(function (c) { totais[c.linha - 1] = [c.yes, c.no, c.blank]; });
     faixa.setValues(totais);
     brancosEscolha.forEach(function (k) {
@@ -1209,7 +1212,7 @@ function acaoExcluirCandidato(p, ss) {
 }
 
 function acaoEleitores(p, ss) {
-  var lista = lerTudo(ss).voters.map(function (v) {
+  var lista = lerEleitores(ss).map(function (v) {
     return { id: v.id, name: v.name, doc: v.doc, has_voted: v.has_voted, voted_at: v.voted_at, presente: v.presente };
   });
   return { ok: true, list: lista };

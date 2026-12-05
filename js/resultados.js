@@ -31,8 +31,22 @@ function iniciarResultados(container, opcoes = {}) {
   const graficos = {};
   let brancosContam = false;
 
+  let consultando = false;
+  let respostaInicial = opcoes.respostaInicial;
+
   async function buscar() {
-    const { ok, dados } = await chamar("results");
+    if (consultando || container.classList.contains("oculto") || document.visibilityState === "hidden") return;
+    consultando = true;
+    const resposta = respostaInicial ?? chamar("results");
+    respostaInicial = null;
+    try {
+      mostrarResposta(await resposta);
+    } finally {
+      consultando = false;
+    }
+  }
+
+  function mostrarResposta({ ok, dados }) {
     if (!ok) {
       if (!ultimo) container.innerHTML = `<div class="card pad alerta erro">${esc(dados.error || "Erro ao carregar resultados.")}</div>`;
       return;
@@ -221,6 +235,7 @@ function iniciarResultados(container, opcoes = {}) {
   buscar();
   setInterval(buscar, INTERVALO_MS);
   document.addEventListener("temamudou", () => { if (ultimo) desenharGraficos(ultimo); });
+  return buscar;
 }
 
 // ---------- Exportação ----------
