@@ -691,8 +691,7 @@ function desenharConfig(msg = "") {
 // ================================================================
 // "32 de 48 já votaram" (bloco do quórum)
 function quorumInfo(votos, presentes) {
-  if (!presentes) return `<p class="pequeno texto-suave" style="margin:8px 0 0">Informe quantos membros com direito a voto estão presentes.
-    O painel e o telão mostram "X de N já votaram", e o número entra na ata.</p>`;
+  if (!presentes) return `<p class="pequeno texto-suave" style="margin:8px 0 0">Marque os presentes na aba Eleitores.</p>`;
   const pct = (votos / presentes) * 100;
   return `<p style="margin:10px 0 0"><strong style="font-size:20px">${votos} de ${presentes}</strong>
     já votaram nesta etapa (${porcentagem(pct)})${votos >= presentes ? " — todos votaram ✓" : ""}</p>
@@ -745,19 +744,21 @@ function htmlRitmo(res, aberta, presentes, votos) {
 
 // enquanto a aba Etapas estiver aberta e a votação rolando, atualiza gráfico e quórum sozinho
 let timerRitmo = null;
-function vigiarRitmo(aberta, fase, presentes) {
+function vigiarRitmo(aberta, fase) {
   clearInterval(timerRitmo);
-  if (!aberta) return;
-  timerRitmo = setInterval(async () => {
-    if (!$("#ritmo") || $("#aba-etapas").classList.contains("oculto")) return clearInterval(timerRitmo);
+  const timer = setInterval(async () => {
+    if (!$("#ritmo") || $("#aba-etapas").classList.contains("oculto")) return clearInterval(timer);
     if (document.visibilityState !== "visible") return;
     const { ok, dados } = await chamar("results");
-    if (!ok || !$("#ritmo")) return;
-    if (dados.fase !== fase || !dados.faseAberta) return abaEtapas(); // mudou a etapa: redesenha tudo
+    if (!ok || timerRitmo !== timer || $("#aba-etapas").classList.contains("oculto") || !$("#q-pres")) return;
+    if (dados.fase !== fase || dados.faseAberta !== aberta) return abaEtapas(); // mudou a etapa: redesenha tudo
     const votos = (dados.fases || []).find((x) => x.n === fase)?.ballots || 0;
-    $("#ritmo").innerHTML = htmlRitmo(dados, true, presentes, votos);
+    const presentes = dados.settings?.presentes ?? 0;
+    $("#q-pres").textContent = String(presentes);
+    $("#ritmo").innerHTML = htmlRitmo(dados, aberta, presentes, votos);
     if ($("#q-info")) $("#q-info").innerHTML = quorumInfo(votos, presentes);
   }, 15000);
+  timerRitmo = timer;
 }
 
 async function abaEtapas(msg = "", tipoMsg = "info") {
@@ -828,14 +829,9 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
   // quórum: quantos dos presentes já votaram nesta etapa
   const presentes = s.presentes || 0;
   const votosAgora = (res.fases || []).find((x) => x.n === atual)?.ballots || 0;
-  const pctQ = presentes ? (votosAgora / presentes) * 100 : 0;
   const quorum = `<div class="quorum" style="border-top:1px solid var(--borda);padding-top:14px;margin-top:16px">
       <label class="rotulo" for="q-pres">Membros presentes (quórum)</label>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input id="q-pres" type="number" min="0" class="campo" style="width:120px" value="${presentes || ""}" placeholder="Ex: 48">
-        <button class="btn btn-contorno btn-pequeno" id="q-salvar">Salvar</button>
-        <button class="link-btn verde pequeno" id="q-atualizar">Atualizar contagem</button>
-      </div>
+      <output id="q-pres" style="font-size:20px;font-weight:700">${presentes}</output>
       <div id="q-info">${quorumInfo(votosAgora, presentes)}</div>
     </div>
     <div style="border-top:1px solid var(--borda);padding-top:14px;margin-top:16px">
@@ -987,16 +983,7 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
     finally { botao.disabled = false; }
   });
   $("#b-ata").addEventListener("click", abrirFormularioAta);
-  $("#q-salvar").addEventListener("click", async (e) => {
-    const n = Number($("#q-pres").value || 0);
-    if (!(n >= 0)) return;
-    e.target.disabled = true;
-    const { ok, status, dados } = await chamar("presentes_salvar", { presentes: n });
-    if (sessaoExpirou(status)) return;
-    abaEtapas(ok ? (n ? `Quórum salvo: ${n} membros presentes.` : "Quórum apagado.") : dados.error, ok ? "info" : "erro");
-  });
-  $("#q-atualizar").addEventListener("click", () => abaEtapas());
-  vigiarRitmo(aberta, atual, presentes);
+  vigiarRitmo(aberta, atual);
   $("#el-liberar").addEventListener("click", async (e) => {
     const liberar = !eleitosLib;
     if (liberar && !confirm("Liberar a página pública dos eleitos? Qualquer pessoa com o link verá os eleitos das etapas encerradas.")) return;

@@ -335,7 +335,7 @@ var ACOES_ADMIN = {
   fase_encerrar: acaoEncerrarFase, fase_abrir: acaoAbrirFase, fase_avancar: acaoAvancarFase,
   fase_voltar: acaoVoltarFase, fase_zerar: acaoZerarFase,
   codigos_gerar: acaoGerarCodigos, codigos_apagar: acaoApagarCodigos,
-  presentes_salvar: acaoSalvarPresentes, eleitos_liberar: acaoLiberarEleitos,
+  eleitos_liberar: acaoLiberarEleitos,
   papel_info: acaoPapel, papel_salvar: acaoSalvarPapel,
   eleicao_trocar: acaoTrocarEleicao
 };
@@ -486,7 +486,6 @@ function lerTudo(ss) {
     brancos_tesoureiro: numero(cfg.brancos_tesoureiro, 0),
     brancos_contam: ehSim(cfg.brancos_contam),
     usar_codigo: ehSim(cfg.usar_codigo),
-    presentes: Math.max(0, numero(cfg.presentes, 0)),
     eleitos_publicos: ehSim(cfg.eleitos_publicos),
     telao_mensagens: String(cfg.telao_mensagens || "")
   };
@@ -513,6 +512,7 @@ function lerTudo(ss) {
     });
   });
 
+  settings.presentes = eleitores.filter(function (v) { return v.presente; }).length;
   return { ss: ss, settings: settings, candidates: candidatos, voters: eleitores };
 }
 
@@ -1235,7 +1235,8 @@ function acaoSalvarPresencaEleitor(p, ss) {
   if (p.eleicao !== ELEICAO.id) return erro("A votação mudou. Recarregue o painel.", 409);
   if (typeof p.presente !== "boolean") return erro("Presença inválida.");
   return comTrava(function () {
-    var v = lerTudo(ss).voters.find(function (eleitor) { return eleitor.id === p.id && eleitor.doc === p.doc; });
+    var d = lerTudo(ss);
+    var v = d.voters.find(function (eleitor) { return eleitor.id === p.id && eleitor.doc === p.doc; });
     if (!v) return erro("Eleitor não encontrado. Recarregue a lista.", 404);
     var aba = ss.getSheetByName(ABA_ELE);
     garantirColunaPresenca(aba);
@@ -1527,17 +1528,6 @@ function acaoApagarCodigos(p, ss) {
     gravarEleitores(ss, d.voters);
     montarResultado(d);
     return { ok: true, removed: antes - d.voters.length };
-  });
-}
-
-function acaoSalvarPresentes(p, ss) {
-  var n = Math.floor(numero(p.presentes, -1));
-  if (n < 0 || n > 100000) return erro("Número de presentes inválido.");
-  return comTrava(function () {
-    var s = lerTudo(ss).settings;
-    s.presentes = n;
-    gravarTodasConfigs(ss, s);
-    return { ok: true, presentes: n };
   });
 }
 
