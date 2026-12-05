@@ -11,9 +11,11 @@ let avisoAudio = null;   // som liberado pelo toque do membro
 let avisoTravaTela = null;
 let avisoTimer = null;
 let avisoDisparado = false;
+let esperaEtapa = null;
 
-function vigiarProximaEtapa(caixa) {
+function vigiarProximaEtapa(caixa, etapaConcluida = null) {
   if (!caixa) return;
+  esperaEtapa = { caixa, etapaConcluida };
   caixa.innerHTML = `
     <div class="vigia">
       <div class="vigia-linha"><span class="vigia-sino" aria-hidden="true">🔔</span>
@@ -43,13 +45,19 @@ function agendarVerificacao(espera) {
 }
 
 async function verificarEtapa() {
-  if (avisoDisparado) return;
-  if (document.visibilityState === "hidden") return; // volta a verificar quando a tela voltar
+  const espera = esperaEtapa;
+  if (avisoDisparado || !espera?.caixa.isConnected || document.visibilityState === "hidden") return;
   const { ok, dados } = await chamar("info");
+  if (avisoDisparado || espera !== esperaEtapa || !espera.caixa.isConnected) return;
   if (ok && typeof guardarInfo === "function") guardarInfo(dados); // a cédula já abre na hora
-  const status = document.getElementById("vigia-status");
-  if (ok && dados.proposta?.aberta) return dispararAviso({ ...dados, fase_label: "Votação de proposta" });
-  if (ok && dados.status === "open" && !aparelhoJaVotou(dados)) return dispararAviso(dados);
+  const status = espera.caixa.querySelector("#vigia-status");
+  const anterior = espera.etapaConcluida;
+  if (ok && !anterior && dados.proposta?.aberta) return dispararAviso({ ...dados, fase_label: "Votação de proposta" });
+  if (ok && !dados.proposta?.aberta && dados.status === "open" &&
+      (!anterior || ((dados.eleicao_id || "assembleia") === (anterior.eleicao_id || "assembleia") &&
+        Number(dados.fase) > Number(anterior.fase))) && !aparelhoJaVotou(dados)) {
+    return dispararAviso(dados);
+  }
   if (status) {
     const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     status.textContent = ok ? `Ainda não abriu · verificado às ${hora}` : "Sem conexão no momento · tentando de novo…";

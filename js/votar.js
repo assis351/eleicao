@@ -476,5 +476,5 @@ function telaComprovante() {
         <p class="mt"><a href="index.html" class="pequeno">Voltar ao início</a></p>
       </div>
     </section>`;
-  if (estado.info.fase < (estado.info.fases || []).length) vigiarProximaEtapa($("#vigia"));
+  if (estado.info.fase < (estado.info.fases || []).length) vigiarProximaEtapa($("#vigia"), estado.info);
 }
