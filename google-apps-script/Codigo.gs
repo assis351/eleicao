@@ -720,6 +720,21 @@ var COR = {
   eleitoBg: "#dcfce7", eleitoTx: "#166534", naoBg: "#fee2e2", naoTx: "#991b1b", empBg: "#fef3c7", empTx: "#92400e"
 };
 
+function atualizarResumosDaPlanilha() {
+  return comTrava(function () {
+    var ss = abrirPlanilha();
+    var ativa = eleicaoAtiva();
+    try {
+      ORDEM_ELEICOES.forEach(function (id) {
+        usarEleicao(id);
+        montarResultado(lerTudo(ss));
+      });
+    } finally {
+      usarEleicao(ativa);
+    }
+  });
+}
+
 function montarResultado(d) {
   var r = apurar(d), s = d.settings, NC = 12;
   var V = [], BG = [], FC = [], FW = [], FS = [], HA = [], NF = [], IT = [], ALT = [], BORDAS = [];
@@ -758,13 +773,13 @@ function montarResultado(d) {
   nova(16);
 
   // ---- cartões de resumo ----
-  var presentes = s.presentes || 0;
+  var presentes = d.voters.filter(function (v) { return v.presente; }).length;
   var part = presentes ? votosEtapa / presentes : (r.requireId && r.totalVoters ? r.participation / 100 : null);
   var cartoes = [
     [1, 2, "VOTOS NESTA ETAPA", votosEtapa, "0"],
-    [3, 5, presentes ? "MEMBROS PRESENTES" : (r.requireId ? "ELEITORES CADASTRADOS" : "MEMBROS PRESENTES"),
-      presentes || (r.requireId ? r.totalVoters : "—"), "0"],
-    [6, 8, "PARTICIPAÇÃO", part == null ? "—" : part, part == null ? "@" : "0.0%"],
+    [3, 4, "ELEITORES CADASTRADOS", r.totalVoters, "0"],
+    [5, 6, "PRESENTES", presentes, "0"],
+    [7, 8, "PARTICIPAÇÃO", part == null ? "—" : part, part == null ? "@" : "0.0%"],
     [9, 10, "PARA SER ELEITO", "mais de " + r.minPercent + "% de SIM", "@"]
   ];
   var lRot = nova(26), lVal = nova(36), lPe = nova(12);
@@ -1241,6 +1256,8 @@ function acaoSalvarPresencaEleitor(p, ss) {
     var aba = ss.getSheetByName(ABA_ELE);
     garantirColunaPresenca(aba);
     aba.getRange(v.linha, 6).setValue(p.presente ? "Sim" : "Não");
+    v.presente = p.presente;
+    montarResultado(d);
     return { ok: true };
   });
 }
