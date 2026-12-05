@@ -245,7 +245,7 @@ function garantirAbas(ss) {
   }
   if (!ss.getSheetByName(ABA_ELE)) {
     var e = ss.insertSheet(ABA_ELE);
-    cabecalho(e, ["ID", "Nome", "CPF / Código", "Já votou", "Votou em"], [50, 260, 130, 80, 140]);
+    cabecalho(e, ["ID", "Nome", "CPF / Código", "Já votou", "Votou em", "Presente"], [50, 260, 130, 80, 140, 90]);
     e.getRange("C:C").setNumberFormat("@");          // CPF como texto (não perde o zero)
     e.getRange("E:E").setNumberFormat("dd/MM/yyyy HH:mm");
   }
@@ -330,7 +330,7 @@ var ACOES_PUBLICAS = {
 var ACOES_ADMIN = {
   proposta_abrir: abrirProposta, proposta_encerrar: encerrarProposta,
   candidates: acaoCandidatos, candidate_save: acaoSalvarCandidato, candidate_delete: acaoExcluirCandidato,
-  voters: acaoEleitores, voters_add: acaoAdicionarEleitores, voter_delete: acaoExcluirEleitor,
+  voters: acaoEleitores, voters_add: acaoAdicionarEleitores, voter_presence_save: acaoSalvarPresencaEleitor, voter_delete: acaoExcluirEleitor,
   settings: acaoLerConfig, settings_save: acaoSalvarConfig, reset: acaoZerar, upload: acaoUpload,
   fase_encerrar: acaoEncerrarFase, fase_abrir: acaoAbrirFase, fase_avancar: acaoAvancarFase,
   fase_voltar: acaoVoltarFase, fase_zerar: acaoZerarFase,
@@ -503,12 +503,13 @@ function lerTudo(ss) {
   });
 
   var eleitores = [];
-  dadosDaAba(ss.getSheetByName(ABA_ELE), 5).forEach(function (l, i) {
+  var abaEleitores = ss.getSheetByName(ABA_ELE);
+  dadosDaAba(abaEleitores, Math.min(6, abaEleitores.getMaxColumns())).forEach(function (l, i) {
     if (!numero(l[0], 0) || !String(l[1]).trim() || l[2] === "") return;
     var doc = typeof l[2] === "number" ? ("00000000000" + l[2]).slice(-11) : String(l[2]).trim();
     eleitores.push({
       id: numero(l[0], 0), name: String(l[1]).trim(), doc: doc,
-      has_voted: ehSim(l[3]), voted_at: paraISO(l[4]), linha: i + 2
+      has_voted: ehSim(l[3]), voted_at: paraISO(l[4]), presente: ehSim(l[5]), linha: i + 2
     });
   });
 
@@ -534,17 +535,25 @@ function gravarCandidatos(ss, lista) {
   if (linhas.length) aba.getRange(2, 1, linhas.length, 9).setValues(linhas);
 }
 
+function garantirColunaPresenca(aba) {
+  var colunas = aba.getMaxColumns();
+  if (colunas < 6) aba.insertColumnsAfter(colunas, 6 - colunas);
+  var cabecalho = aba.getRange(1, 6);
+  if (cabecalho.getValue() !== "Presente") cabecalho.setValue("Presente");
+}
+
 // Regrava a aba Eleitores inteira (usado pelo painel admin)
 function gravarEleitores(ss, lista) {
   var aba = ss.getSheetByName(ABA_ELE);
-  if (aba.getLastRow() > 1) aba.getRange(2, 1, aba.getLastRow() - 1, 5).clearContent();
+  garantirColunaPresenca(aba);
+  if (aba.getLastRow() > 1) aba.getRange(2, 1, aba.getLastRow() - 1, 6).clearContent();
   var ordenada = lista.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
   var linhas = ordenada.map(function (v) {
-    return [v.id, v.name, String(v.doc), v.has_voted ? "Sim" : "Não", v.voted_at ? new Date(v.voted_at) : ""];
+    return [v.id, v.name, String(v.doc), v.has_voted ? "Sim" : "Não", v.voted_at ? new Date(v.voted_at) : "", v.presente ? "Sim" : "Não"];
   });
   if (linhas.length) {
     // (sem setNumberFormat aqui: as colunas já são formatadas na criação da aba, e numa "tabela" do Planilhas isso dá erro)
-    aba.getRange(2, 1, linhas.length, 5).setValues(linhas);
+    aba.getRange(2, 1, linhas.length, 6).setValues(linhas);
   }
 }
 
@@ -1196,7 +1205,7 @@ function acaoExcluirCandidato(p, ss) {
 
 function acaoEleitores(p, ss) {
   var lista = lerTudo(ss).voters.map(function (v) {
-    return { id: v.id, name: v.name, doc: v.doc, has_voted: v.has_voted, voted_at: v.voted_at };
+    return { id: v.id, name: v.name, doc: v.doc, has_voted: v.has_voted, voted_at: v.voted_at, presente: v.presente };
   });
   return { ok: true, list: lista };
 }
@@ -1219,6 +1228,19 @@ function acaoAdicionarEleitores(p, ss) {
     });
     if (ins) { gravarEleitores(ss, d.voters); montarResultado(d); }
     return { ok: true, inserted: ins, skipped: exist, invalid: inval };
+  });
+}
+
+function acaoSalvarPresencaEleitor(p, ss) {
+  if (p.eleicao !== ELEICAO.id) return erro("A votação mudou. Recarregue o painel.", 409);
+  if (typeof p.presente !== "boolean") return erro("Presença inválida.");
+  return comTrava(function () {
+    var v = lerTudo(ss).voters.find(function (eleitor) { return eleitor.id === p.id && eleitor.doc === p.doc; });
+    if (!v) return erro("Eleitor não encontrado. Recarregue a lista.", 404);
+    var aba = ss.getSheetByName(ABA_ELE);
+    garantirColunaPresenca(aba);
+    aba.getRange(v.linha, 6).setValue(p.presente ? "Sim" : "Não");
+    return { ok: true };
   });
 }
 
