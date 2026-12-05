@@ -181,7 +181,7 @@ async function chamarComFila(acao, dados = {}, { limiteMs = 240000, aoEsperar } 
     r = await chamar(acao, dados);
     if (r.ok) return r;
     // o voto pode ter sido gravado numa tentativa cuja resposta se perdeu: "já votou" aí quer dizer que entrou
-    if (acao === "vote" && r.dados.alreadyVoted && incerto) return { ok: true, status: 200, dados: { jaRegistrado: true } };
+    if (acao === "vote" && !dados.voteId && r.dados.alreadyVoted && incerto) return { ok: true, status: 200, dados: { jaRegistrado: true } };
     const repetir = r.status === 0 || r.dados.busy;
     if (!repetir || Date.now() - ini > limiteMs) return r;
     if (r.status === 0) incerto = true;

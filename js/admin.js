@@ -690,16 +690,22 @@ function desenharConfig(msg = "") {
 // ABA ETAPAS (controle da votação em 4 etapas)
 // ================================================================
 // "32 de 48 já votaram" (bloco do quórum)
-function quorumInfo(votos, presentes) {
+function quorumInfo(q) {
+  if (!q) return "";
+  const { presentes, votaramMin, votaramMax } = q;
   if (!presentes) return `<p class="pequeno texto-suave" style="margin:8px 0 0">Marque os presentes na aba Eleitores.</p>`;
-  const pct = (votos / presentes) * 100;
-  return `<p style="margin:10px 0 0"><strong style="font-size:20px">${votos} de ${presentes}</strong>
-    já votaram nesta etapa (${porcentagem(pct)})${votos >= presentes ? " — todos votaram ✓" : ""}</p>
-    <div class="quorum-barra"><b style="width:${Math.min(100, pct).toFixed(1)}%"></b></div>`;
+  const pct = (votaramMin / presentes) * 100;
+  const incerto = votaramMin !== votaramMax;
+  const quantidade = incerto ? `${votaramMin} a ${votaramMax}` : votaramMin;
+  const percentual = incerto ? `${porcentagem(pct)} a ${porcentagem(100 * votaramMax / presentes)}` : porcentagem(pct);
+  return `<p style="margin:10px 0 0"><strong style="font-size:20px">${quantidade} de ${presentes}</strong>
+    presentes já votaram nesta etapa (${percentual})${!incerto && votaramMin === presentes ? " · todos os presentes votaram ✓" : ""}</p>
+    ${incerto ? '<p class="pequeno texto-suave">A presença de todos os votantes em papel ainda não pode ser confirmada.</p>' : ""}
+    <div class="quorum-barra"><b style="width:${pct.toFixed(1)}%"></b></div>`;
 }
 
 // Gráfico "votos por minuto" + dica para a mesa saber quando dá para encerrar
-function htmlRitmo(res, aberta, presentes, votos) {
+function htmlRitmo(res, aberta) {
   const lista = res.ritmo?.minutos || [];
   if (!lista.length) return `<p class="pequeno texto-suave" style="margin:8px 0 0">${aberta ? "Nenhum voto ainda nesta etapa. As barras aparecem conforme os votos chegam." : "Sem votos registrados nesta etapa."}</p>`;
   const porMin = new Map(lista);
@@ -727,10 +733,8 @@ function htmlRitmo(res, aberta, presentes, votos) {
   const pico = lista.reduce((a, b) => (b[1] > a[1] ? b : a));
   let dica = "";
   if (aberta) {
-    if (presentes && votos >= presentes) dica = `<div class="alerta info" style="margin-top:10px">✓ Todos os ${presentes} presentes já votaram. Pode encerrar a etapa.</div>`;
-    else if (semVotoHa >= 3) dica = `<div class="alerta aviso" style="margin-top:10px">Nenhum voto há ${semVotoHa} minutos.
-      ${presentes ? `Ainda faltam ${presentes - votos} dos ${presentes} presentes: avise quem não votou ou, se eles não forem votar, pode encerrar a etapa.`
-        : "Se todos já votaram, pode encerrar a etapa."}</div>`;
+    if (res.quorum?.presentes && res.quorum.votaramMin === res.quorum.presentes) dica = `<div class="alerta info" style="margin-top:10px">✓ Todos os presentes já votaram.</div>`;
+    else if (semVotoHa >= 3) dica = `<div class="alerta aviso" style="margin-top:10px">Nenhum voto há ${semVotoHa} minutos.</div>`;
     else if (ult5) dica = `<p class="pequeno" style="margin:10px 0 0">Ainda estão chegando votos — aguarde mais um pouco.</p>`;
   }
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Votos por minuto" style="display:block;margin-top:8px;color:inherit">
@@ -752,11 +756,9 @@ function vigiarRitmo(aberta, fase) {
     const { ok, dados } = await chamar("results");
     if (!ok || timerRitmo !== timer || $("#aba-etapas").classList.contains("oculto") || !$("#q-pres")) return;
     if (dados.fase !== fase || dados.faseAberta !== aberta) return abaEtapas(); // mudou a etapa: redesenha tudo
-    const votos = (dados.fases || []).find((x) => x.n === fase)?.ballots || 0;
-    const presentes = dados.settings?.presentes ?? 0;
-    $("#q-pres").textContent = String(presentes);
-    $("#ritmo").innerHTML = htmlRitmo(dados, aberta, presentes, votos);
-    if ($("#q-info")) $("#q-info").innerHTML = quorumInfo(votos, presentes);
+    $("#q-pres").textContent = String(dados.quorum?.presentes ?? dados.settings?.presentes ?? 0);
+    $("#ritmo").innerHTML = htmlRitmo(dados, aberta);
+    if ($("#q-info")) $("#q-info").innerHTML = quorumInfo(dados.quorum);
   }, 15000);
   timerRitmo = timer;
 }
@@ -826,19 +828,19 @@ async function abaEtapas(msg = "", tipoMsg = "info") {
   }
 
   // quórum: quantos dos presentes já votaram nesta etapa
-  const presentes = s.presentes || 0;
+  const presentes = res.quorum?.presentes ?? s.presentes ?? 0;
   const votosAgora = (res.fases || []).find((x) => x.n === atual)?.ballots || 0;
   const quorum = `<div class="quorum" style="border-top:1px solid var(--borda);padding-top:14px;margin-top:16px">
       <label class="rotulo" for="q-pres">Membros presentes (quórum)</label>
       <output id="q-pres" style="font-size:20px;font-weight:700">${presentes}</output>
-      <div id="q-info">${quorumInfo(votosAgora, presentes)}</div>
+      <div id="q-info">${quorumInfo(res.quorum)}</div>
     </div>
     <div style="border-top:1px solid var(--borda);padding-top:14px;margin-top:16px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
         <span class="rotulo" style="margin:0">Votos chegando por minuto</span>
         <span class="pequeno texto-suave">${aberta ? "atualiza sozinho a cada 15 segundos" : "etapa encerrada"}</span>
       </div>
-      <div id="ritmo">${htmlRitmo(res, aberta, presentes, votosAgora)}</div>
+      <div id="ritmo">${htmlRitmo(res, aberta)}</div>
     </div>`;
   const etapaFinalEncerrada = !aberta && atual === FASES[FASES.length - 1].n && votosAgora > 0;
   const eleitosCartao = res.categories.flatMap((cat) => cat.candidates

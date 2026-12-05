@@ -203,6 +203,8 @@ function diagnosticar() {
   try {
     var ss = abrirPlanilha();
     if (!ss) return log("ERRO: planilha não encontrada. Confira ID_PLANILHA no topo do código.");
+    Sheets.Spreadsheets.get(ss.getId(), { fields: "spreadsheetId" });
+    log("Serviço Google Sheets acessível.");
     log("Planilha: " + ss.getName());
     log("Abas: " + ss.getSheets().map(function (a) { return a.getName(); }).join(", "));
     usarEleicao(eleicaoAtiva());
@@ -245,7 +247,7 @@ function garantirAbas(ss) {
   }
   if (!ss.getSheetByName(ABA_ELE)) {
     var e = ss.insertSheet(ABA_ELE);
-    cabecalho(e, ["ID", "Nome", "CPF / Código", "Já votou", "Votou em", "Presente"], [50, 260, 130, 80, 140, 90]);
+    cabecalho(e, ["ID", "Nome", "CPF / Código", "Já votou", "Votou em", "Presente", "Protocolo do voto"], [50, 260, 130, 80, 140, 90, 140]);
     e.getRange("C:C").setNumberFormat("@");          // CPF como texto (não perde o zero)
     e.getRange("E:E").setNumberFormat("dd/MM/yyyy HH:mm");
   }
@@ -509,12 +511,13 @@ function lerTudo(ss, semCandidatos) {
 
 function lerEleitores(ss) {
   var eleitores = [], aba = ss.getSheetByName(ABA_ELE);
-  dadosDaAba(aba, Math.min(6, aba.getMaxColumns())).forEach(function (l, i) {
+  dadosDaAba(aba, Math.min(7, aba.getMaxColumns())).forEach(function (l, i) {
     if (!numero(l[0], 0) || !String(l[1]).trim() || l[2] === "") return;
     var doc = typeof l[2] === "number" ? ("00000000000" + l[2]).slice(-11) : String(l[2]).trim();
     eleitores.push({
       id: numero(l[0], 0), name: String(l[1]).trim(), doc: doc,
-      has_voted: ehSim(l[3]), voted_at: paraISO(l[4]), presente: ehSim(l[5]), linha: i + 2
+      has_voted: ehSim(l[3]), voted_at: paraISO(l[4]), presente: ehSim(l[5]),
+      votoId: String(l[6] || ""), linha: i + 2
     });
   });
   return eleitores;
@@ -550,14 +553,16 @@ function garantirColunaPresenca(aba) {
 function gravarEleitores(ss, lista) {
   var aba = ss.getSheetByName(ABA_ELE);
   garantirColunaPresenca(aba);
-  if (aba.getLastRow() > 1) aba.getRange(2, 1, aba.getLastRow() - 1, 6).clearContent();
+  if (aba.getMaxColumns() < 7) aba.insertColumnsAfter(6, 1);
+  aba.getRange(1, 7).setValue("Protocolo do voto");
+  if (aba.getLastRow() > 1) aba.getRange(2, 1, aba.getLastRow() - 1, 7).clearContent();
   var ordenada = lista.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
   var linhas = ordenada.map(function (v) {
-    return [v.id, v.name, String(v.doc), v.has_voted ? "Sim" : "Não", v.voted_at ? new Date(v.voted_at) : "", v.presente ? "Sim" : "Não"];
+    return [v.id, v.name, String(v.doc), v.has_voted ? "Sim" : "Não", v.voted_at ? new Date(v.voted_at) : "", v.presente ? "Sim" : "Não", v.has_voted ? v.votoId || "" : ""];
   });
   if (linhas.length) {
     // (sem setNumberFormat aqui: as colunas já são formatadas na criação da aba, e numa "tabela" do Planilhas isso dá erro)
-    aba.getRange(2, 1, linhas.length, 6).setValues(linhas);
+    aba.getRange(2, 1, linhas.length, 7).setValues(linhas);
   }
 }
 
@@ -634,6 +639,17 @@ function atribuirCargos(lista, cargos, demais) {
   });
 }
 
+function apurarQuorum(eleitores, papel) {
+  var presentes = eleitores.filter(function (v) { return v.presente; });
+  var digitais = presentes.filter(function (v) { return v.has_voted; }).length;
+  var reservas = new Set(papel.reservas);
+  var reservadosPresentes = presentes.filter(function (v) { return !v.has_voted && reservas.has(v.id); }).length;
+  // Uma cédula em papel pode vir de qualquer reserva. Mostra os limites sem atribuir voto a um nome.
+  var maximoPapel = Math.min(papel.quantidade, reservadosPresentes);
+  var minimoPapel = Math.min(maximoPapel, Math.max(0, papel.quantidade - (reservas.size - reservadosPresentes)));
+  return { presentes: presentes.length, votaramMin: digitais + minimoPapel, votaramMax: digitais + maximoPapel };
+}
+
 function apurar(d) {
   var papeis = {};
   FASES.forEach(function (f) { papeis[f.n] = lerPapel(f.n); });
@@ -697,6 +713,7 @@ function apurar(d) {
   var votaram = totalFase(faseAtual);
   var comId = d.settings.require_id || d.settings.usar_codigo;
   return {
+    quorum: apurarQuorum(d.voters, papeis[faseAtual]),
     minPercent: minimo,
     brancosContam: d.settings.brancos_contam,
     requireId: comId,
@@ -777,13 +794,17 @@ function montarResultado(d) {
   nova(16);
 
   // ---- cartões de resumo ----
-  var presentes = d.voters.filter(function (v) { return v.presente; }).length;
-  var part = presentes ? votosEtapa / presentes : (r.requireId && r.totalVoters ? r.participation / 100 : null);
+  var q = r.quorum, presentes = q.presentes;
+  var part = presentes ? q.votaramMin / presentes : (r.requireId && r.totalVoters ? r.participation / 100 : null);
+  if (presentes && q.votaramMin !== q.votaramMax) {
+    part = (100 * q.votaramMin / presentes).toFixed(1).replace(".", ",") + "% a " +
+      (100 * q.votaramMax / presentes).toFixed(1).replace(".", ",") + "%";
+  }
   var cartoes = [
     [1, 2, "VOTOS NESTA ETAPA", votosEtapa, "0"],
     [3, 4, "ELEITORES CADASTRADOS", r.totalVoters, "0"],
     [5, 6, "PRESENTES", presentes, "0"],
-    [7, 8, "PARTICIPAÇÃO", part == null ? "—" : part, part == null ? "@" : "0.0%"],
+    [7, 8, "PARTICIPAÇÃO", part == null ? "—" : part, typeof part === "number" ? "0.0%" : "@"],
     [9, 10, "PARA SER ELEITO", "mais de " + r.minPercent + "% de SIM", "@"]
   ];
   var lRot = nova(26), lVal = nova(36), lPe = nova(12);
@@ -989,8 +1010,10 @@ function acaoConferir(p, ss) {
 }
 
 function acaoVotar(p, ss) {
+  var votoId = p.voteId == null ? "" : p.voteId;
+  if (votoId !== "" && (typeof votoId !== "string" || !/^[a-f0-9]{32}$/.test(votoId))) return erro("Protocolo inválido.");
   var respostas = p.answers;
-  if (!respostas || typeof respostas !== "object") return erro("Voto inválido.");
+  if (!respostas || typeof respostas !== "object" || Array.isArray(respostas)) return erro("Voto inválido.");
   var ids = Object.keys(respostas);
   // cada resposta: true (SIM / escolhido), false (NÃO / não escolhido) ou "branco"
   for (var i = 0; i < ids.length; i++) {
@@ -1002,10 +1025,19 @@ function acaoVotar(p, ss) {
   var trava = LockService.getScriptLock();
   if (!trava.tryLock(25000)) return erro("Muitas pessoas votando agora. Tente de novo em alguns segundos.", 503, { busy: true });
   try {
+    if (eleicaoAtiva() !== ELEICAO.id || (p.eleicao != null && p.eleicao !== ELEICAO.id)) {
+      return erro("A votação mudou. Recarregue a página.", 409);
+    }
     var d = lerTudo(ss), st = situacao(d.settings);
+    if (p.fase != null && p.fase !== d.settings.fase) return erro("A etapa mudou. Recarregue a página.", 409);
+    var eleitor = eleitorPorNomeECodigo(d.voters, p.name, p.doc, d.settings.usar_codigo);
+    if (eleitor && eleitor.has_voted && votoId && eleitor.votoId === votoId) {
+      return comprovanteVoto(votoId, eleitor.voted_at);
+    }
     if (st !== "open") return msgFechada(st, d.settings);
-    var r = buscarEleitor(d, p.name, p.doc, d.settings.usar_codigo);
-    if (r.falha) return r.falha;
+    if (!eleitor) return erroIdentificacaoEleitor().falha;
+    if (eleitor.has_voted) return erro("Você já votou nesta etapa.", 409, { alreadyVoted: true });
+    if (lerPapel(d.settings.fase).reservas.indexOf(eleitor.id) >= 0) return erro("Este eleitor está reservado para votar em papel.", 409);
 
     // precisa ter exatamente uma resposta para CADA candidato DA ETAPA ATUAL
     var cats = categoriasDaFase(d.settings.fase);
@@ -1013,7 +1045,9 @@ function acaoVotar(p, ss) {
     if (!daFase.length) return erro("Ainda não há candidatos nesta etapa.");
     var porId = {};
     daFase.forEach(function (c) { porId[c.id] = c; });
-    var completo = ids.length === daFase.length && ids.every(function (k) { return porId[numero(k, -1)]; });
+    var completo = ids.length === daFase.length && daFase.every(function (c) {
+      return Object.prototype.hasOwnProperty.call(respostas, String(c.id));
+    });
     if (!completo) return erro("Responda todos os candidatos desta etapa. Se a lista mudou, recarregue a página.");
     // Valida a escolha única nos cargos com mais de um candidato.
     var cargosEbd = ["superintendente1", "superintendente2", "secretario1", "secretario2"];
@@ -1058,34 +1092,75 @@ function acaoVotar(p, ss) {
       else if (v === false) c.no += 1;
       else c.blank += 1;
     });
-    // grava "Votos SIM", "Votos NÃO" e "Votos BRANCO" de uma vez só (com o cabeçalho)
-    var abaCand = ss.getSheetByName(ABA_CAND);
-    var totais = [CAB_CAND.slice(6)].concat(d.linhasCandidatos.map(function (linha) { return linha.slice(6); }));
-    var faixa = abaCand.getRange(1, 7, totais.length, 3);
-    d.candidates.forEach(function (c) { totais[c.linha - 1] = [c.yes, c.no, c.blank]; });
-    faixa.setValues(totais);
-    brancosEscolha.forEach(function (k) {
-      d.settings["brancos_" + k] = (d.settings["brancos_" + k] || 0) + 1;
-      gravarConfig(ss, "brancos_" + k, d.settings["brancos_" + k]);
-    });
-
     var agora = new Date();
-    if (r.eleitor) {
-      r.eleitor.has_voted = true;
-      r.eleitor.voted_at = agora.toISOString();
-      ss.getSheetByName(ABA_ELE).getRange(r.eleitor.linha, 4, 1, 2).setValues([["Sim", agora]]);
-    }
+    votoId = votoId || Utilities.getUuid().replace(/-/g, "").toLowerCase();
+    var alteracoes = {};
+    brancosEscolha.forEach(function (k) {
+      var chave = "brancos_" + k;
+      alteracoes[chave] = (d.settings[chave] || 0) + 1;
+    });
     var chave = chaveVotos(d.settings.fase);
-    d.settings[chave] += 1;
-    gravarConfig(ss, chave, d.settings[chave]);
-    registrarMinuto(d.settings.fase, agora);
+    alteracoes[chave] = (d.settings[chave] || 0) + 1;
+    try {
+      gravarVotoEmLote(d, eleitor, votoId, agora, alteracoes);
+    } catch (e) {
+      console.error("Gravação em lote: " + e.message);
+      return erro("Ainda não foi possível confirmar o voto. Tente a mesma votação novamente.", 503, { busy: true });
+    }
+    eleitor.has_voted = true;
+    eleitor.voted_at = agora.toISOString();
+    Object.keys(alteracoes).forEach(function (k) { d.settings[k] = alteracoes[k]; });
 
-    montarResultado(d);
-    SpreadsheetApp.flush();
-    return { ok: true, protocol: Utilities.getUuid().replace(/-/g, "").slice(0, 10).toUpperCase(), at: agora.toISOString() };
+    // Estes dados auxiliares podem ser reconstruídos sem repetir a gravação do voto.
+    try { registrarMinuto(d.settings.fase, agora); } catch (e) { console.error("Ritmo: " + e.message); }
+    try { montarResultado(d); SpreadsheetApp.flush(); } catch (e) { console.error("Resumo: " + e.message); }
+    return comprovanteVoto(votoId, eleitor.voted_at);
   } finally {
     trava.releaseLock();
   }
+}
+
+function comprovanteVoto(id, quando) {
+  return { ok: true, protocol: id.slice(0, 10).toUpperCase(), at: quando };
+}
+
+function valoresDoVoto(aba, linha, coluna, linhas) {
+  return { updateCells: {
+    start: { sheetId: aba.getSheetId(), rowIndex: linha - 1, columnIndex: coluna - 1 },
+    rows: linhas.map(function (l) {
+      return { values: l.map(function (v) {
+        return { userEnteredValue: typeof v === "number" ? { numberValue: v } : { stringValue: String(v) } };
+      }) };
+    }),
+    fields: "userEnteredValue"
+  } };
+}
+
+function gravarVotoEmLote(d, eleitor, votoId, agora, alteracoes) {
+  var ss = d.ss, abaCand = ss.getSheetByName(ABA_CAND), abaEle = ss.getSheetByName(ABA_ELE), abaCfg = ss.getSheetByName(ABA_CFG);
+  var totais = [CAB_CAND.slice(6)].concat(d.linhasCandidatos.map(function (linha) { return linha.slice(6); }));
+  d.candidates.forEach(function (c) { totais[c.linha - 1] = [c.yes, c.no, c.blank]; });
+  var serial = Date.parse(Utilities.formatDate(agora, ss.getSpreadsheetTimeZone(), "yyyy-MM-dd'T'HH:mm:ss.SSS") + "Z") / 86400000 + 25569;
+  var requests = [valoresDoVoto(abaCand, 1, 7, totais)];
+  var colunas = abaEle.getMaxColumns();
+  if (colunas < 7) requests.push({ appendDimension: { sheetId: abaEle.getSheetId(), dimension: "COLUMNS", length: 7 - colunas } });
+  requests.push(valoresDoVoto(abaEle, 1, 7, [["Protocolo do voto"]]));
+  requests.push(valoresDoVoto(abaEle, eleitor.linha, 4, [["Sim", serial]]));
+  requests.push(valoresDoVoto(abaEle, eleitor.linha, 7, [[votoId]]));
+
+  var rotulos = dadosDaAba(abaCfg, 1).map(function (l) { return String(l[0]).trim(); });
+  Object.keys(alteracoes).forEach(function (chave) {
+    var campo = CONFIG.find(function (item) { return item[0] === chave; });
+    if (!campo) throw new Error("Contador desconhecido: " + chave);
+    var rotulo = campo[1], indice = rotulos.indexOf(rotulo);
+    if (indice < 0) {
+      requests.push(valoresDoVoto(abaCfg, rotulos.length + 2, 1, [[rotulo, alteracoes[chave]]]));
+      rotulos.push(rotulo);
+    } else {
+      requests.push(valoresDoVoto(abaCfg, indice + 2, 2, [[alteracoes[chave]]]));
+    }
+  });
+  Sheets.Spreadsheets.batchUpdate({ requests: requests }, ss.getId());
 }
 
 function acaoResultados(p, ss) {

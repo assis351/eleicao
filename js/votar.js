@@ -420,7 +420,14 @@ async function confirmar() {
     answers[c.id] = v === true || v === "branco" ? v : false;
   }
   // se muita gente votar no mesmo segundo, o voto entra numa fila e é enviado sozinho, sem perder nada
-  const resp = await chamarComFila("vote", { name: estado.nome, doc: estado.doc, answers }, { aoEsperar: avisarFila });
+  const pedido = { name: estado.nome, doc: estado.doc, answers, eleicao: estado.info.eleicao_id || "assembleia", fase: estado.info.fase };
+  const chave = JSON.stringify(pedido);
+  if (estado.tentativa?.chave !== chave) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const voteId = Array.from(bytes, (v) => v.toString(16).padStart(2, "0")).join("");
+    estado.tentativa = { chave, voteId };
+  }
+  const resp = await chamarComFila("vote", { ...pedido, voteId: estado.tentativa.voteId }, { aoEsperar: avisarFila });
   const { ok, dados } = resp;
   estado.enviando = false;
   if (!ok) {
@@ -429,7 +436,7 @@ async function confirmar() {
     return desenhar();
   }
   estado.comprovante = { protocolo: dados.protocol || "confirmado", em: dados.at || new Date().toISOString() };
-  Object.assign(estado, { nome: "", doc: "", primeiroNome: "" });
+  Object.assign(estado, { nome: "", doc: "", primeiroNome: "", tentativa: null });
   irPara(COMPROVANTE());
 }
 
